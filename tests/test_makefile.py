@@ -71,6 +71,8 @@ BUILT_TARGETS = {
     "openapi",
     "azure-overlay",
     "network-policies",
+    "autoscaling",
+    "autoscaling-check",
     "egress-check",
     "azure-monitoring",
     "bff-check",

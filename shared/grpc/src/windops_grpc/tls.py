@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import hashlib
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -18,18 +19,31 @@ WATCH_SECONDS = 30.0
 # Every channel pings its server every 20 seconds, and gives up on a connection that does not
 # answer within 10. Without this, a connection to a pod that has gone, as after a rollout, hangs
 # every call until the operating system notices, minutes later, while the new pod waits unused.
-CHANNEL_OPTIONS = (
+#
+# Each Service is headless, so its name resolves to every ready pod. Round robin spreads the calls
+# across all of them, where gRPC's default would send every call to the first (K8S-004, ADR 0049).
+ROUND_ROBIN = json.dumps({"loadBalancingConfig": [{"round_robin": {}}]})
+CHANNEL_OPTIONS: tuple[tuple[str, Any], ...] = (
     ("grpc.keepalive_time_ms", 20_000),
     ("grpc.keepalive_timeout_ms", 10_000),
     ("grpc.keepalive_permit_without_calls", 1),
     ("grpc.http2.max_pings_without_data", 0),
+    ("grpc.service_config", ROUND_ROBIN),
 )
 # What a server accepts, so those pings are never taken for abuse: otherwise it answers them with
 # GOAWAY "too_many_pings" and drops the connection. gRPC ignores a name it does not know, so these
 # are its exact names, which a test checks against the library itself.
-SERVER_OPTIONS = (
+#
+# A server closes each connection after five minutes, so its callers resolve the name again and
+# find the replicas an autoscaler has added since (K8S-003, K8S-004). A call under way has longer
+# than any call lasts to finish: a five-minute investigation watch, or a four-minute Sandbox task.
+MAX_CONNECTION_AGE_MS = 300_000
+MAX_CONNECTION_AGE_GRACE_MS = 330_000
+SERVER_OPTIONS: tuple[tuple[str, Any], ...] = (
     ("grpc.keepalive_permit_without_calls", 1),
     ("grpc.http2.min_ping_interval_without_data_ms", 10_000),
+    ("grpc.max_connection_age_ms", MAX_CONNECTION_AGE_MS),
+    ("grpc.max_connection_age_grace_ms", MAX_CONNECTION_AGE_GRACE_MS),
 )
 _COMMON_NAME = "x509_common_name"
 
