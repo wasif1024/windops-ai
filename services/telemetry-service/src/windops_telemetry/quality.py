@@ -76,6 +76,12 @@ def label(
     return labels
 
 
+# More sequences than an hour of 1 Hz samples between two: not samples that went missing, but a
+# device that restarted its count or a second sender, as a backwards step already is. Counted as
+# missing, M13.5's load test overflowed the count and stopped every summary.
+MAXIMUM_GAP = 3600
+
+
 def gaps(sequences: Iterable[int], before: int | None, malformed: Iterable[int] = ()) -> list[Gap]:
     """The runs of sequences missing from a period, given the turbine's last one before it."""
     present = sorted(set(sequences) | set(malformed))
@@ -84,7 +90,7 @@ def gaps(sequences: Iterable[int], before: int | None, malformed: Iterable[int] 
     found = []
     previous = before
     for sequence in present:
-        if previous is not None and sequence > previous + 1:
+        if previous is not None and previous + 1 < sequence <= previous + 1 + MAXIMUM_GAP:
             found.append(Gap(previous + 1, sequence - 1))
         previous = sequence
     return found

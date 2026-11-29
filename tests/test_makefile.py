@@ -73,6 +73,7 @@ BUILT_TARGETS = {
     "network-policies",
     "autoscaling",
     "autoscaling-check",
+    "load-test",
     "egress-check",
     "azure-monitoring",
     "bff-check",

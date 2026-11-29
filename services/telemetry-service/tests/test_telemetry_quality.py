@@ -90,6 +90,14 @@ def test_gaps_are_the_runs_of_missing_sequences_with_malformed_ones_not_missing(
     assert quality.Gap(3, 7).missing == 5
 
 
+def test_a_jump_past_an_hour_of_samples_is_a_restart_not_a_gap() -> None:
+    """A device that restarts its count, or a second sender, misses nothing (M13.5)."""
+    last = quality.MAXIMUM_GAP + 1
+    assert quality.gaps([1, 1 + last], before=None) == [quality.Gap(2, last)]
+    assert quality.gaps([1, 2 + last], before=None) == []
+    assert quality.gaps([1_795_944_268], before=40_000) == []
+
+
 # --- against the ground truth
 
 

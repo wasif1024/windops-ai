@@ -1,0 +1,25 @@
+{
+  "scenario": "investigations",
+  "measured_at": "2026-11-29T14:53:05+00:00",
+  "machine": "Darwin arm64, Minikube profile 6 CPUs, 10 GB",
+  "runtime_replicas_1": {
+    "investigations": 4,
+    "opened": {
+      "p50_ms": 155.3,
+      "p95_ms": 1876.3,
+      "max_ms": 1876.3
+    },
+    "first_done_s": 47.5,
+    "all_done_s": 54.0
+  },
+  "runtime_replicas_2": {
+    "investigations": 4,
+    "opened": {
+      "p50_ms": 227.2,
+      "p95_ms": 943.4,
+      "max_ms": 943.4
+    },
+    "first_done_s": 38.2,
+    "all_done_s": 51.8
+  }
+}

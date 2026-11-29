@@ -106,6 +106,33 @@ def test_investigating_answers_with_the_case_at_once_and_passes_on_the_persons_t
     with_bff(scenario, services={"investigation": investigation, "investigation_watch": watch})
 
 
+def test_a_person_opens_at_most_ten_investigations_a_minute() -> None:
+    """SRS 7.5: each opens a case and starts agents, so it has a limit of its own."""
+    investigation = FakeService({
+        "CreateCase": pb.CreateCaseResponse(case=CASE), "ListCases": pb.ListCasesResponse(),
+    })  # fmt: skip
+
+    async def scenario(world: World) -> None:
+        signed_in = auth(token())
+        body = {"turbine_id": "dogger-east-t01", "title": "Gearbox noise", "severity": "high"}
+        for index in range(10):
+            answer = await world.client.post(
+                f"{PREFIX}/investigations", json=body,
+                headers={**signed_in, "Idempotency-Key": f"k-{index}"},
+            )  # fmt: skip
+            assert answer.status_code == 202
+        refused = await world.client.post(
+            f"{PREFIX}/investigations", json=body, headers={**signed_in, "Idempotency-Key": "k-10"}
+        )
+        assert refused.status_code == 429 and int(refused.headers["Retry-After"]) > 0
+        assert len(investigation.calls) == 10, "the eleventh never reached the service"
+        # Reading is not opening: the person's other calls carry on.
+        listed = await world.client.get(f"{PREFIX}/investigations", headers=signed_in)
+        assert listed.status_code != 429
+
+    with_bff(scenario, services={"investigation": investigation})
+
+
 def test_progress_streams_as_server_sent_events_and_resumes_after_the_last_seen() -> None:
     watch = FakeWatch(EVENTS)
 

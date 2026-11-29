@@ -33,7 +33,7 @@ from windops_web_bff.fleet import add_fleet_routes
 from windops_web_bff.impact import add_impact_routes
 from windops_web_bff.investigations import Watch, add_investigation_routes
 from windops_web_bff.knowledge import add_knowledge_routes
-from windops_web_bff.limits import LimitUnavailableError, RateLimiter, traffic_class
+from windops_web_bff.limits import CREATION, LimitUnavailableError, RateLimiter, traffic_class
 from windops_web_bff.maintenance import add_maintenance_routes
 from windops_web_bff.notifications import add_notification_routes
 from windops_web_bff.platform import add_platform_routes
@@ -372,10 +372,24 @@ def create_router(deps: Dependencies) -> APIRouter:
     add_knowledge_routes(router, caller, call_as)
     add_audit_routes(router, caller, call_as)
     add_catalog_routes(router, caller, call_as, ApiError)
+
+    async def creation_allowed(who: Caller) -> None:
+        try:
+            limit = await deps.limiter.check_creation(who.tenant_id, who.user_id)
+        except LimitUnavailableError as error:
+            raise ApiError(problem(503, "Temporarily unavailable", "unavailable")) from error
+        if not limit.allowed:
+            counters.rate_limited(CREATION)
+            raise ApiError(problem(
+                429, "Too many investigations opened: try again shortly",
+                **{"Retry-After": str(limit.reset_seconds)},
+            ))  # fmt: skip
+
     add_investigation_routes(
         router, caller, call_as, deps.investigation_watch,
         identity_for=lambda who: identity_for(who, deps.identity_secret),
         failed=lambda error: ApiError(from_grpc(error)),
+        before_create=creation_allowed,
     )  # fmt: skip
 
     @router.get("/openapi.json", include_in_schema=False)

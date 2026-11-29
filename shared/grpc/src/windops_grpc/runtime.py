@@ -18,6 +18,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from windops_observability import ServiceInfo, Telemetry, configure_logging, configure_telemetry
 
 from windops_grpc.interceptor import ServerContextInterceptor
+from windops_grpc.limits import InFlightLimit
 from windops_grpc.settings import Settings
 from windops_grpc.tls import SERVER_OPTIONS, server_credentials, stop_when_certificate_changes
 
@@ -190,8 +191,11 @@ class ServiceRuntime:
         )
         self._http, self._http_task = await self._serve(config)
         if self._api_over_https and settings.tls_dir is not None:
+            api: Any = self._http_app()
+            if settings.max_concurrent_requests:
+                api = InFlightLimit(api, settings.max_concurrent_requests, self.name)
             secure = uvicorn.Config(
-                self._http_app(),
+                api,
                 host=_host(settings.https_port, "0.0.0.0"),  # noqa: S104  # The gateway's way in.
                 port=settings.https_port,
                 log_config=None,

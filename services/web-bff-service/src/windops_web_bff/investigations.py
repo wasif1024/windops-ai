@@ -309,6 +309,7 @@ def add_investigation_routes(
     watch: Watch | None,
     identity_for: Callable[[Caller], str],
     failed: Callable[[grpc.aio.AioRpcError], Exception],
+    before_create: Callable[[Caller], Awaitable[None]] | None = None,
 ) -> None:
     @router.post(
         "/investigations", response_model=Investigation, status_code=202,
@@ -319,6 +320,9 @@ def add_investigation_routes(
         body: StartInvestigation, key: Key, request: Request,
         who: Annotated[Caller, Depends(caller)],
     ) -> Investigation:  # fmt: skip
+        if before_create is not None:
+            # At most 10 a minute for each person (SRS 7.5).
+            await before_create(who)
         create = pb.CreateCaseRequest(
             turbine_id=body.turbine_id, title=body.title, severity=body.severity,
             idempotency_key=key, investigate=True,

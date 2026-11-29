@@ -10,6 +10,10 @@ WINDOW_SECONDS = 60
 # The administrators' client asks for a second factor at every sign-in, so its users get more.
 ADMIN_CLIENT = "windops-admin"
 LIMITS = {"standard": 120, "administrator": 300}
+# Opening an investigation starts agents, so each user may open only so many a minute, whatever
+# their class (SRS 7.5). M13.5's load test found this limit missing.
+CREATION = "investigation_creation"
+CREATION_LIMIT = 10
 PREFIX = "web-bff"
 
 
@@ -43,7 +47,13 @@ class RateLimiter:
 
     async def check(self, tenant_id: str, user_id: str, client: str) -> Decision:
         kind = traffic_class(client)
-        limit = LIMITS[kind]
+        return await self._count(kind, LIMITS[kind], tenant_id, user_id)
+
+    async def check_creation(self, tenant_id: str, user_id: str) -> Decision:
+        """Investigations opened, counted on their own, on top of the user's limit."""
+        return await self._count(CREATION, CREATION_LIMIT, tenant_id, user_id)
+
+    async def _count(self, kind: str, limit: int, tenant_id: str, user_id: str) -> Decision:
         now = self._clock()
         window = int(now // WINDOW_SECONDS)
         # Under the service's own prefix, which is all its Redis login may touch.

@@ -19,7 +19,8 @@ flowchart LR
 2. **Require one tenant.** Keycloak gives no `tenant_id` to a user of a suspended tenant, or one in two, so those
    tokens are refused (SEC-005).
 3. **Apply the user's rate limit** (SRS 7.5): 120 requests a minute, or 300 for the administrators' client. If
-   Redis is down, the request is refused with 503, never let through (SRS 7.7).
+   Redis is down, the request is refused with 503, never let through (SRS 7.7). Opening an investigation also
+   counts against a limit of its own, 10 a minute per person, as it starts agents (ADR 0050).
 4. **Call services as the user**, with a signed internal identity that lasts 60 seconds. It copies the token's
    `acr` and `auth_time`, so a service can require a recent second factor (SEC-003).
 
