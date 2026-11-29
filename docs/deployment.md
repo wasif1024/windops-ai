@@ -32,6 +32,7 @@ which regenerates the policies, and a test fails until you do. `make help` lists
 | `make gateway-check` | The gateway routes, skips unhealthy backends, and keeps routes through restarts |
 | `make observability-check` | One call appears in logs, traces and metrics, and dashboards work |
 | `make sample-check` | Two services work together, through the gateway |
+| `make autoscaling-check` | gRPC calls spread across replicas, and an autoscaler adds one under load |
 | `make postgres-check` | Services are isolated in PostgreSQL, and data survives a restart and a restore |
 | `make redis-check` | Services are isolated in Redis, nothing survives a restart, and an outage is handled safely |
 | `make qdrant-check` | Qdrant needs a key, and vectors survive a restart and a restore |

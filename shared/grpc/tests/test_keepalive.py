@@ -35,3 +35,20 @@ def test_every_option_is_a_name_grpc_knows() -> None:
     library = Path(found.origin).read_bytes()
     for name, _ in (*tls.CHANNEL_OPTIONS, *tls.SERVER_OPTIONS):
         assert name.encode() + b"\x00" in library, name
+
+
+def test_every_channel_spreads_calls_across_a_services_replicas() -> None:
+    """K8S-004: a headless Service gives every pod's address, and round robin uses them all."""
+    import json
+
+    config = json.loads(dict(tls.CHANNEL_OPTIONS)["grpc.service_config"])
+    assert config == {"loadBalancingConfig": [{"round_robin": {}}]}
+
+
+def test_servers_send_callers_to_look_again_for_new_replicas_without_cutting_calls() -> None:
+    server = dict(tls.SERVER_OPTIONS)
+    assert server["grpc.max_connection_age_ms"] <= 10 * 60_000
+    # Longer than the longest call: an investigation's 300-second watch.
+    from windops_investigation.service import WATCH_SECONDS
+
+    assert server["grpc.max_connection_age_grace_ms"] > WATCH_SECONDS * 1000
