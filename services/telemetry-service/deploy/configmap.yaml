@@ -9,4 +9,7 @@ metadata:
 data:
   WINDOPS_GRPC_PORT: "50051"
   WINDOPS_HTTP_PORT: "8080"
+  # Device batches in flight at once, beyond which a device is asked to send again shortly.
+  # M13.5 found unbounded floods killed it for memory (ADR 0050).
+  WINDOPS_HTTP_MAX_CONCURRENT_REQUESTS: "32"
   WINDOPS_SHUTDOWN_GRACE_SECONDS: "20"

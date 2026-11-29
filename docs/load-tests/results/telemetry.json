@@ -1,0 +1,425 @@
+{
+  "scenario": "telemetry",
+  "measured_at": "2026-11-29T14:58:50+00:00",
+  "machine": "Darwin arm64, Minikube profile 6 CPUs, 10 GB",
+  "steps": [
+    {
+      "target_samples_per_second": 13,
+      "batch": 10,
+      "seconds": 43.9,
+      "requests": 58,
+      "ok": 58,
+      "statuses": {
+        "200": 58
+      },
+      "accepted_samples": 580,
+      "achieved_samples_per_second": 13.2,
+      "requests_per_second": 1.3,
+      "p50_ms": 22.9,
+      "p95_ms": 74.9,
+      "p99_ms": 111.9,
+      "max_ms": 111.9,
+      "started_at": "2026-11-29T14:54:09.141210+00:00",
+      "devices": 13,
+      "peak_node_load": 13.82,
+      "peak_node_cpu_m": 3261,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 649,
+          "memory_mi": 135,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 21,
+          "memory_mi": 86,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 379,
+          "memory_mi": 507,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 371,
+          "memory_mi": 257,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 649,
+        "windops-gateway-6df8898b7f-hns2k": 21,
+        "windops-postgres-0": 379,
+        "windops-fault-detection-7d78d85df5-9lpkf": 371
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 649,
+        "windops-data/windops-postgres-0": 379,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 371,
+        "windops-application/windops-agent-runtime-6b96cb85cb-4dxpl": 131,
+        "kube-system/kube-apiserver-windops": 104,
+        "windops-system/windops-authorization-58488d7b6c-x2plp": 102,
+        "kube-system/cilium-x48xx": 101,
+        "windops-application/windops-investigation-7c87854f9d-rf89t": 68
+      }
+    },
+    {
+      "target_samples_per_second": 65,
+      "batch": 10,
+      "seconds": 44.8,
+      "requests": 292,
+      "ok": 292,
+      "statuses": {
+        "200": 292
+      },
+      "accepted_samples": 2920,
+      "achieved_samples_per_second": 65.2,
+      "requests_per_second": 6.5,
+      "p50_ms": 13.0,
+      "p95_ms": 55.3,
+      "p99_ms": 96.6,
+      "max_ms": 131.5,
+      "started_at": "2026-11-29T14:54:54.006452+00:00",
+      "devices": 13,
+      "peak_node_load": 9.85,
+      "peak_node_cpu_m": 2563,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 387,
+          "memory_mi": 133,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 19,
+          "memory_mi": 86,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 166,
+          "memory_mi": 507,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 371,
+          "memory_mi": 231,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 387,
+        "windops-gateway-6df8898b7f-hns2k": 19,
+        "windops-postgres-0": 166,
+        "windops-fault-detection-7d78d85df5-9lpkf": 371
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 387,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 371,
+        "windops-data/windops-postgres-0": 166,
+        "kube-system/kube-apiserver-windops": 98,
+        "kube-system/cilium-x48xx": 90,
+        "windops-observability/windops-tempo-0": 44,
+        "windops-application/windops-agent-runtime-6b96cb85cb-4dxpl": 33,
+        "windops-application/windops-investigation-7c87854f9d-rf89t": 32
+      }
+    },
+    {
+      "target_samples_per_second": 130,
+      "batch": 10,
+      "seconds": 44.9,
+      "requests": 585,
+      "ok": 585,
+      "statuses": {
+        "200": 585
+      },
+      "accepted_samples": 5850,
+      "achieved_samples_per_second": 130.2,
+      "requests_per_second": 13.0,
+      "p50_ms": 8.9,
+      "p95_ms": 45.8,
+      "p99_ms": 265.4,
+      "max_ms": 608.1,
+      "started_at": "2026-11-29T14:55:39.110099+00:00",
+      "devices": 13,
+      "peak_node_load": 6.64,
+      "peak_node_cpu_m": 2563,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 387,
+          "memory_mi": 135,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 22,
+          "memory_mi": 86,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 166,
+          "memory_mi": 509,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 371,
+          "memory_mi": 231,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 387,
+        "windops-gateway-6df8898b7f-hns2k": 22,
+        "windops-postgres-0": 166,
+        "windops-fault-detection-7d78d85df5-9lpkf": 371
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 387,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 371,
+        "windops-data/windops-postgres-0": 166,
+        "kube-system/kube-apiserver-windops": 98,
+        "kube-system/cilium-x48xx": 90,
+        "windops-observability/windops-tempo-0": 44,
+        "windops-application/windops-agent-runtime-6b96cb85cb-4dxpl": 33,
+        "windops-application/windops-investigation-7c87854f9d-rf89t": 32
+      }
+    },
+    {
+      "target_samples_per_second": 260,
+      "batch": 10,
+      "seconds": 45.0,
+      "requests": 1170,
+      "ok": 1170,
+      "statuses": {
+        "200": 1170
+      },
+      "accepted_samples": 11700,
+      "achieved_samples_per_second": 260.2,
+      "requests_per_second": 26.0,
+      "p50_ms": 7.6,
+      "p95_ms": 55.1,
+      "p99_ms": 195.8,
+      "max_ms": 327.6,
+      "started_at": "2026-11-29T14:56:24.381825+00:00",
+      "devices": 13,
+      "peak_node_load": 5.69,
+      "peak_node_cpu_m": 1937,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 298,
+          "memory_mi": 137,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 28,
+          "memory_mi": 84,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 166,
+          "memory_mi": 509,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 245,
+          "memory_mi": 197,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 298,
+        "windops-gateway-6df8898b7f-hns2k": 28,
+        "windops-postgres-0": 166,
+        "windops-fault-detection-7d78d85df5-9lpkf": 245
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 298,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 245,
+        "windops-data/windops-postgres-0": 166,
+        "kube-system/kube-apiserver-windops": 84,
+        "kube-system/cilium-x48xx": 78,
+        "windops-observability/windops-grafana-fd58656f8-4x8wz": 30,
+        "windops-system/windops-gateway-6df8898b7f-hns2k": 28,
+        "kube-system/etcd-windops": 25
+      }
+    },
+    {
+      "target_samples_per_second": 520,
+      "batch": 10,
+      "seconds": 45.0,
+      "requests": 2340,
+      "ok": 2340,
+      "statuses": {
+        "200": 2340
+      },
+      "accepted_samples": 23400,
+      "achieved_samples_per_second": 520.1,
+      "requests_per_second": 52.0,
+      "p50_ms": 9.3,
+      "p95_ms": 248.3,
+      "p99_ms": 453.7,
+      "max_ms": 607.3,
+      "started_at": "2026-11-29T14:57:09.910250+00:00",
+      "devices": 13,
+      "peak_node_load": 13.35,
+      "peak_node_cpu_m": 2127,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 401,
+          "memory_mi": 146,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 50,
+          "memory_mi": 84,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 310,
+          "memory_mi": 510,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 84,
+          "memory_mi": 197,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 401,
+        "windops-gateway-6df8898b7f-hns2k": 50,
+        "windops-postgres-0": 310,
+        "windops-fault-detection-7d78d85df5-9lpkf": 84
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 401,
+        "windops-data/windops-postgres-0": 310,
+        "kube-system/cilium-x48xx": 87,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 84,
+        "kube-system/kube-apiserver-windops": 83,
+        "windops-system/windops-gateway-6df8898b7f-hns2k": 50,
+        "windops-application/windops-load-ingest-gr47p": 39,
+        "windops-observability/windops-grafana-fd58656f8-4x8wz": 33
+      }
+    },
+    {
+      "target_samples_per_second": 780,
+      "batch": 10,
+      "seconds": 45.1,
+      "requests": 3510,
+      "ok": 3461,
+      "statuses": {
+        "200": 3461,
+        "503": 49
+      },
+      "accepted_samples": 34610,
+      "achieved_samples_per_second": 767.6,
+      "requests_per_second": 77.8,
+      "p50_ms": 10.3,
+      "p95_ms": 428.9,
+      "p99_ms": 829.5,
+      "max_ms": 1246.4,
+      "started_at": "2026-11-29T14:57:55.984773+00:00",
+      "devices": 13,
+      "peak_node_load": 8.74,
+      "peak_node_cpu_m": 2127,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 401,
+          "memory_mi": 146,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 50,
+          "memory_mi": 84,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 310,
+          "memory_mi": 510,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 84,
+          "memory_mi": 195,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 401,
+        "windops-gateway-6df8898b7f-hns2k": 50,
+        "windops-postgres-0": 310,
+        "windops-fault-detection-7d78d85df5-9lpkf": 84
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 401,
+        "windops-data/windops-postgres-0": 310,
+        "kube-system/cilium-x48xx": 87,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 84,
+        "kube-system/kube-apiserver-windops": 83,
+        "windops-system/windops-gateway-6df8898b7f-hns2k": 50,
+        "windops-application/windops-load-ingest-gr47p": 39,
+        "windops-observability/windops-grafana-fd58656f8-4x8wz": 33
+      }
+    },
+    {
+      "target_samples_per_second": 1040,
+      "batch": 10,
+      "seconds": 45.0,
+      "requests": 4680,
+      "ok": 3347,
+      "statuses": {
+        "200": 3347,
+        "503": 1333
+      },
+      "accepted_samples": 33470,
+      "achieved_samples_per_second": 743.3,
+      "requests_per_second": 103.9,
+      "p50_ms": 215.7,
+      "p95_ms": 812.6,
+      "p99_ms": 1412.1,
+      "max_ms": 2525.4,
+      "started_at": "2026-11-29T14:58:43.251348+00:00",
+      "devices": 13,
+      "peak_node_load": 8.46,
+      "peak_node_cpu_m": 2575,
+      "peak_pods": {
+        "windops-telemetry": {
+          "cpu_m": 612,
+          "memory_mi": 145,
+          "pods": 1
+        },
+        "windops-gateway": {
+          "cpu_m": 68,
+          "memory_mi": 85,
+          "pods": 1
+        },
+        "windops-postgres": {
+          "cpu_m": 424,
+          "memory_mi": 510,
+          "pods": 1
+        },
+        "windops-fault-detection": {
+          "cpu_m": 163,
+          "memory_mi": 199,
+          "pods": 1
+        }
+      },
+      "peak_cpu_m_by_pod": {
+        "windops-telemetry-76c7c8447d-g4qcg": 612,
+        "windops-gateway-6df8898b7f-hns2k": 68,
+        "windops-postgres-0": 424,
+        "windops-fault-detection-7d78d85df5-9lpkf": 163
+      },
+      "busiest_pods": {
+        "windops-application/windops-telemetry-76c7c8447d-g4qcg": 612,
+        "windops-data/windops-postgres-0": 424,
+        "windops-application/windops-fault-detection-7d78d85df5-9lpkf": 163,
+        "kube-system/cilium-x48xx": 95,
+        "windops-application/windops-load-ingest-gr47p": 94,
+        "kube-system/kube-apiserver-windops": 76,
+        "windops-system/windops-gateway-6df8898b7f-hns2k": 68,
+        "windops-data/windops-nats-0": 42
+      }
+    },
+    {
+      "stopped": "after 1040 samples a second"
+    }
+  ]
+}

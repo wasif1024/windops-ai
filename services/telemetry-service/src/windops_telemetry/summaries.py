@@ -25,6 +25,7 @@ from typing import Any
 
 from sqlalchemy import bindparam, delete, func, select, text, update
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from windops_migrations import across_tenants, in_tenant
 
@@ -47,6 +48,8 @@ GRACE = timedelta(seconds=60)
 # On its first run, the summarizer reads back this far.
 FIRST_LOOKBACK = timedelta(days=1)
 RUN_SECONDS = 60
+# Rows read from the database at a time when finding which periods have new samples.
+STREAM_ROWS = 5_000
 WATERMARK = "scada"
 LOCK_KEY = 4_400_002
 DIRECTION = "wind_direction_deg"
@@ -314,22 +317,24 @@ class Summarizer:
                     return []
             await across_tenants(connection)
             since = await self._watermark(connection, now)
-            arrived = (
-                await connection.execute(
-                    select(
-                        OPERATIONAL_SAMPLES.c.tenant_id,
-                        OPERATIONAL_SAMPLES.c.turbine_id,
-                        OPERATIONAL_SAMPLES.c.event_time,
-                        OPERATIONAL_SAMPLES.c.ingested_at,
-                    ).where(
-                        OPERATIONAL_SAMPLES.c.ingested_at > since,
-                        OPERATIONAL_SAMPLES.c.ingested_at <= now,
-                    )
+            # Streamed, keeping only the periods: a backlog of any size, as after an outage, is
+            # read in bounded memory. Read whole, M13.5's load left it killed at every start.
+            arrived = await connection.stream(
+                select(
+                    OPERATIONAL_SAMPLES.c.tenant_id,
+                    OPERATIONAL_SAMPLES.c.turbine_id,
+                    OPERATIONAL_SAMPLES.c.event_time,
+                    OPERATIONAL_SAMPLES.c.ingested_at,
                 )
-            ).all()
+                .where(
+                    OPERATIONAL_SAMPLES.c.ingested_at > since,
+                    OPERATIONAL_SAMPLES.c.ingested_at <= now,
+                )
+                .execution_options(yield_per=STREAM_ROWS)
+            )
             closed: set[Period] = set()
             next_watermark = now
-            for row in arrived:
+            async for row in arrived:
                 start = period_start(_utc(row.event_time))
                 if start + PERIOD + GRACE <= now:
                     closed.add((row.tenant_id, row.turbine_id, start))
@@ -340,8 +345,19 @@ class Summarizer:
                         microseconds=1))  # fmt: skip
             done = []
             for tenant, turbine, start in sorted(closed):
-                if await write_summary(connection, tenant, turbine, start, now):
-                    done.append((tenant, turbine, start))
+                # Each in a savepoint: one period that cannot be summarized is left out, logged,
+                # and never stops every other turbine's summaries.
+                try:
+                    async with connection.begin_nested():
+                        if await write_summary(connection, tenant, turbine, start, now):
+                            done.append((tenant, turbine, start))
+                except DBAPIError as error:
+                    logger.warning(
+                        "Could not summarize a period",
+                        extra={"tenant_id": tenant, "turbine_id": turbine,
+                               "period_start": start.isoformat(),
+                               "error_type": type(error).__name__},
+                    )  # fmt: skip
             await across_tenants(connection)
             await self._save(connection, next_watermark)
         return done

@@ -1,0 +1,38 @@
+{
+  "scenario": "gateway",
+  "measured_at": "2026-11-29T14:49:04+00:00",
+  "machine": "Darwin arm64, Minikube profile 6 CPUs, 10 GB",
+  "device": {
+    "sent": 700,
+    "let_through_in_a_minute": 599,
+    "limit": 600,
+    "refused": 101,
+    "refused_latency": {
+      "p50_ms": 23.8,
+      "p95_ms": 68.6,
+      "max_ms": 84.1
+    }
+  },
+  "user": {
+    "sent": 150,
+    "let_through_in_a_minute": 120,
+    "limit": 120,
+    "refused": 30,
+    "refused_latency": {
+      "p50_ms": 195.2,
+      "p95_ms": 208.8,
+      "max_ms": 211.2
+    }
+  },
+  "investigation_creation": {
+    "sent": 14,
+    "let_through_in_a_minute": 10,
+    "limit": 10,
+    "refused": 4,
+    "refused_latency": {
+      "p50_ms": 7.9,
+      "p95_ms": 8.7,
+      "max_ms": 8.7
+    }
+  }
+}

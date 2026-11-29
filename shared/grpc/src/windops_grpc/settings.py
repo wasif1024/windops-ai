@@ -37,6 +37,9 @@ class Settings:
     # The gRPC workers: calls handled at once, beyond which the server answers RESOURCE_EXHAUSTED.
     # Each dependency's bulkhead takes a bounded share of them (RES-002).
     max_concurrent_rpcs: int = 128
+    # The HTTPS API's requests in flight, beyond which it answers 503 with Retry-After. 0 sets no
+    # limit. The Telemetry Service sets one, for device floods (ADR 0050).
+    max_concurrent_requests: int = 0
     # Where cert-manager's files are mounted. None means plain gRPC, which only from_env decides.
     tls_dir: Path | None = None
 
@@ -59,6 +62,9 @@ class Settings:
         max_concurrent_rpcs = _integer(env, "WINDOPS_GRPC_MAX_CONCURRENT_RPCS", 128)
         if max_concurrent_rpcs < 1:
             raise SettingsError("WINDOPS_GRPC_MAX_CONCURRENT_RPCS must be at least 1")
+        max_concurrent_requests = _integer(env, "WINDOPS_HTTP_MAX_CONCURRENT_REQUESTS", 0)
+        if max_concurrent_requests < 0:
+            raise SettingsError("WINDOPS_HTTP_MAX_CONCURRENT_REQUESTS must not be negative")
         return cls(
             environment=environment,
             version=env.get("WINDOPS_VERSION", "unknown"),
@@ -70,5 +76,6 @@ class Settings:
             otlp_endpoint=env.get("WINDOPS_OTLP_ENDPOINT") or None,
             shutdown_grace_seconds=_integer(env, "WINDOPS_SHUTDOWN_GRACE_SECONDS", 20),
             max_concurrent_rpcs=max_concurrent_rpcs,
+            max_concurrent_requests=max_concurrent_requests,
             tls_dir=Path(tls_directory) if tls_directory else None,
         )
