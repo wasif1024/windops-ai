@@ -419,6 +419,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [0049](docs/adr/0049-autoscalers-on-cpu-and-round-robin-grpc.md) | Autoscalers on CPU for every stateless workload, and gRPC calls spread across replicas by round robin |
 | [0050](docs/adr/0050-load-tests-measure-and-what-they-found.md) | Load tests that measure and record, and the four defects they found |
 | [0051](docs/adr/0051-sizes-from-measurement-and-starts-that-finish.md) | Every workload sized from measurement, and starts given time to finish, which ended the restart storms |
+| [0052](docs/adr/0052-alerts-routed-by-owner-and-severity.md) | Every SRS 10.3 alert, routed by owner and severity |
 
 ## Repository layout
 

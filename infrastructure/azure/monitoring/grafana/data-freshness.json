@@ -438,22 +438,33 @@
     },
     {
       "id": 11,
-      "type": "text",
-      "title": "Weather age, document freshness and provider status",
+      "type": "timeseries",
+      "title": "Weather answers by freshness",
+      "description": "Forecasts the Weather Service answered, fresh, stale or unavailable. Mostly stale or unavailable for 15 minutes raises WindopsWeatherStale (SRS 10.3).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${AZURE_PROMETHEUS_DATASOURCE_UID}"
+      },
       "gridPos": {
         "x": 0,
         "y": 33,
         "w": 24,
-        "h": 3
+        "h": 8
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "short"
+        },
         "overrides": []
       },
-      "options": {
-        "mode": "markdown",
-        "content": "Weather age arrives with the Weather Service in M6.3, document freshness with knowledge ingestion in Phase 7, and provider status with the agents in Phases 7 and 8 (SRS 10.3)."
-      }
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": null,
+          "expr": "sum by (state) (rate(windops_weather_forecasts_total[5m])) * 60",
+          "legendFormat": "{{state}}"
+        }
+      ]
     }
   ]
 }

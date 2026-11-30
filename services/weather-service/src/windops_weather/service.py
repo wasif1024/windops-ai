@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from google.protobuf.timestamp_pb2 import Timestamp
+from opentelemetry import metrics
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 from windops.authorization.v1 import authorization_pb2
@@ -41,6 +42,11 @@ DEFAULT_SPAN = timedelta(hours=24)
 FURTHEST_AHEAD = timedelta(days=provider.FORECAST_DAYS)
 FURTHEST_BACK = timedelta(days=provider.PAST_DAYS)
 FRESH, STALE, UNAVAILABLE = "fresh", "stale", "unavailable"
+# Each answer by its freshness, for the Data Freshness dashboard and WindopsWeatherStale (SRS 10.3).
+_answers = metrics.get_meter("windops.weather").create_counter(
+    "windops.weather.forecasts",
+    description="Forecasts answered, by whether they were fresh, stale or unavailable",
+)
 # Each normalized value, by the provider's name.
 FIELDS = {
     "wind_speed_10m": "wind_speed_10m_mps", "wind_gusts_10m": "wind_gusts_10m_mps",
@@ -231,6 +237,7 @@ class WeatherService(weather_pb2_grpc.WeatherServiceServicer):
         )  # fmt: skip
         if row is None:
             response.state, response.note = UNAVAILABLE, note or "No forecast has been retrieved"
+            _answers.add(1, {"state": UNAVAILABLE})
             return response
         age = now - _utc(row.retrieved_at)
         response.age_seconds = int(age.total_seconds())
@@ -259,4 +266,5 @@ class WeatherService(weather_pb2_grpc.WeatherServiceServicer):
         response.points.extend(_point(h, hub) for h in hours)
         wanted = max(1, int((end - start).total_seconds() // 3600))
         response.summary.CopyFrom(summarize(list(response.points), wanted))
+        _answers.add(1, {"state": response.state})
         return response

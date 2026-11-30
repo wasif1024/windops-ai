@@ -75,6 +75,7 @@ BUILT_TARGETS = {
     "autoscaling-check",
     "load-test",
     "capacity",
+    "alerts-check",
     "egress-check",
     "azure-monitoring",
     "bff-check",
