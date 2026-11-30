@@ -104,7 +104,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -115,14 +115,15 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured in M6.2: about 125Mi after estimates on 40 minutes of telemetry. An
           # estimate holds up to six hours of 1 Hz wind and power, so the limit leaves room for it.
           resources:
             requests:
-              cpu: 25m
-              memory: 160Mi
+              cpu: 20m
+              memory: 112Mi
             limits:
-              cpu: 500m
+              cpu: 1000m
               memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false

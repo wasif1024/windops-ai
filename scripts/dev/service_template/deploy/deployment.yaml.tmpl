@@ -64,7 +64,9 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            # Three minutes: a crowded node can take that long to start every service at once,
+            # and a shorter window killed them in a loop (M13.6, ADR 0051).
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -75,13 +77,15 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
-          # Starting values. Replace them with measured figures (SRS 11).
+            timeoutSeconds: 5
+          # A typical service's measured figures (M13.6, docs/capacity): measure this one with
+          # make capacity once it runs. The CPU limit lets a start finish in seconds.
           resources:
             requests:
-              cpu: 25m
-              memory: 96Mi
+              cpu: 20m
+              memory: 112Mi
             limits:
-              cpu: 250m
+              cpu: 1000m
               memory: 192Mi
           securityContext:
             allowPrivilegeEscalation: false

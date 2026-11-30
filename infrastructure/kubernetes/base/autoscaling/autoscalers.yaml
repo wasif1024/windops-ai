@@ -20,7 +20,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 300m
+        averageValue: 900m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -50,7 +50,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -80,7 +80,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -110,7 +110,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -140,7 +140,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -170,7 +170,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 300m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -200,7 +200,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -230,7 +230,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -260,7 +260,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 450m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -290,7 +290,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -320,7 +320,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -350,7 +350,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -380,7 +380,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -410,7 +410,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -440,7 +440,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -470,7 +470,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 300m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -530,7 +530,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -560,7 +560,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -590,7 +590,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -620,7 +620,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -650,7 +650,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -680,7 +680,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 300m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -740,7 +740,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 300m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -770,7 +770,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -800,7 +800,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -830,7 +830,7 @@ spec:
       name: cpu
       target:
         type: AverageValue
-        averageValue: 150m
+        averageValue: 600m
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300

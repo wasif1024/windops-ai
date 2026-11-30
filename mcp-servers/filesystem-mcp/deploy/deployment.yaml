@@ -106,7 +106,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -117,12 +117,13 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             requests:
-              cpu: 20m
-              memory: 96Mi
+              cpu: 60m
+              memory: 144Mi
             limits:
-              cpu: 250m
+              cpu: 1000m
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false

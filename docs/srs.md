@@ -922,7 +922,7 @@ These are project targets, not industry benchmarks, certification claims or real
 
 ## 11. Containers, Kubernetes and Minikube
 
-Every service, MCP server, data store and platform component runs as its own container workload, with no feature dropped from the local deployment. The `local` Minikube profile starts at 6 CPUs and 10 GB of memory for a 16 GB laptop, the recommended full size is 8 CPUs and 24 GB, and Phase 13 replaces both with measured figures.
+Every service, MCP server, data store and platform component runs as its own container workload, with no feature dropped from the local deployment. The `local` Minikube profile is 6 CPUs and 10 GB of memory for a 16 GB laptop, and the recommended full size is 8 CPUs and 16 GB, as Phase 13 measured ([capacity record](capacity/README.md)).
 
 ### 11.1 Container requirements
 
@@ -957,7 +957,7 @@ Every service, MCP server, data store and platform component runs as its own con
 ### 11.4 Minikube bootstrap
 
 ```bash
-# local profile, for a 16 GB laptop; the recommended full size is --cpus=8 --memory=24576
+# local profile, for a 16 GB laptop; the recommended full size is --cpus=8 --memory=16384 (measured, M13.6)
 minikube start --cpus=6 --memory=10240 --cni=cilium   # Cilium, as on AKS (ADR 0006)
 minikube addons enable metrics-server
 # APISIX is the only ingress

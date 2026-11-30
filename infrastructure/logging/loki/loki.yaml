@@ -95,14 +95,15 @@ spec:
             tcpSocket:
               port: http
             periodSeconds: 10
-          # Starting values. Replace them with measured figures (SRS 11).
+            timeoutSeconds: 5
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 25m
-              memory: 96Mi
+              cpu: 20m
+              memory: 224Mi
             limits:
               cpu: 500m
-              memory: 256Mi
+              memory: 320Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

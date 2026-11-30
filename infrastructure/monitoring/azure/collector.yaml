@@ -52,7 +52,7 @@ spec:
           tcpSocket:
             port: otlp-http
           periodSeconds: 2
-          failureThreshold: 30
+          failureThreshold: 90
         readinessProbe:
           tcpSocket:
             port: otlp-http
@@ -61,13 +61,14 @@ spec:
           tcpSocket:
             port: otlp-http
           periodSeconds: 10
+          timeoutSeconds: 5
         resources:
           requests:
-            cpu: 25m
-            memory: 48Mi
+            cpu: 20m
+            memory: 128Mi
           limits:
             cpu: 250m
-            memory: 128Mi
+            memory: 192Mi
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

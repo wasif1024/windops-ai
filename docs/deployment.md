@@ -34,6 +34,7 @@ which regenerates the policies, and a test fails until you do. `make help` lists
 | `make sample-check` | Two services work together, through the gateway |
 | `make autoscaling-check` | gRPC calls spread across replicas, and an autoscaler adds one under load |
 | `make load-test` | Measures telemetry, investigations, gateway limits and scaling, and records them in docs/load-tests |
+| `make capacity` | Measures each workload's steady CPU and memory, for the capacity record in docs/capacity |
 | `make postgres-check` | Services are isolated in PostgreSQL, and data survives a restart and a restore |
 | `make redis-check` | Services are isolated in Redis, nothing survives a restart, and an outage is handled safely |
 | `make qdrant-check` | Qdrant needs a key, and vectors survive a restart and a restore |

@@ -104,7 +104,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -115,13 +115,14 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured in M7.2: about 113Mi, after indexing the demo document set.
           resources:
             requests:
-              cpu: 25m
-              memory: 160Mi
+              cpu: 20m
+              memory: 112Mi
             limits:
-              cpu: 250m
+              cpu: 1000m
               memory: 320Mi
           securityContext:
             allowPrivilegeEscalation: false

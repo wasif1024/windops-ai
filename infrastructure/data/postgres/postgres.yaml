@@ -119,7 +119,7 @@ spec:
             exec:
               command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
             periodSeconds: 2
-            failureThreshold: 60
+            failureThreshold: 90
           readinessProbe:
             exec:
               command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
@@ -129,14 +129,14 @@ spec:
               command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
             periodSeconds: 10
             timeoutSeconds: 5
-          # Starting values. Replace them with measured figures (SRS 11).
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 100m
-              memory: 192Mi
+              cpu: 190m
+              memory: 560Mi
             limits:
-              cpu: "1"
-              memory: 512Mi
+              cpu: 1000m
+              memory: 768Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

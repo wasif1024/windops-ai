@@ -105,7 +105,7 @@ spec:
               path: /
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /api/v1/health
@@ -117,11 +117,12 @@ spec:
               path: /
               port: http
             periodSeconds: 10
-          # Starting values. Replace them with measured figures (SRS 11).
+            timeoutSeconds: 5
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
               cpu: 10m
-              memory: 32Mi
+              memory: 48Mi
             limits:
               cpu: 100m
               memory: 64Mi

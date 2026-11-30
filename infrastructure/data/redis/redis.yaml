@@ -105,7 +105,7 @@ spec:
             exec:
               command: &ping [sh, -c, "redis-cli --tls --cacert /var/run/windops/tls/ca.crt --user windops_admin --no-auth-warning ping | grep -q PONG"]
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             exec:
               command: *ping
@@ -115,11 +115,11 @@ spec:
               command: *ping
             periodSeconds: 10
             timeoutSeconds: 5
-          # Starting values. Replace them with measured figures (SRS 11).
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 25m
-              memory: 32Mi
+              cpu: 20m
+              memory: 16Mi
             limits:
               cpu: 500m
               memory: 128Mi

@@ -140,13 +140,13 @@ spec:
               port: management
             periodSeconds: 20
             timeoutSeconds: 5
-          # Starting values. Replace them with measured figures (SRS 11).
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 100m
-              memory: 512Mi
+              cpu: 20m
+              memory: 608Mi
             limits:
-              cpu: "1"
+              cpu: 1000m
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false

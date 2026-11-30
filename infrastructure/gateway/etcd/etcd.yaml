@@ -66,7 +66,7 @@ spec:
               path: /health
               port: client
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health
@@ -77,11 +77,12 @@ spec:
               path: /livez
               port: client
             periodSeconds: 10
-          # Starting values. Replace them with measured figures (SRS 11).
+            timeoutSeconds: 5
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 25m
-              memory: 48Mi
+              cpu: 10m
+              memory: 32Mi
             limits:
               cpu: 250m
               memory: 192Mi

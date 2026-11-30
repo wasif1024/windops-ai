@@ -104,7 +104,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -115,6 +115,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured in the Phase 5 gate (M5.7): about 155Mi steady. Each check grants its
           # roles by running bootstrap in the pod, a second process, and two checks doing so at once
           # were killed at 192Mi. CPU: every call in the platform asks this service, and a check's
@@ -122,10 +123,10 @@ spec:
           # run of grants starved it past its probes, so it restarted mid-check (M10.7). 500m.
           resources:
             requests:
-              cpu: 25m
-              memory: 160Mi
+              cpu: 20m
+              memory: 112Mi
             limits:
-              cpu: 500m
+              cpu: 1000m
               memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false
