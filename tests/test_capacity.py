@@ -95,5 +95,27 @@ def test_what_every_workload_reserves_fits_the_local_profile() -> None:
     assert memory <= LOCAL_MEMORY_MI * 0.75, memory
 
 
-def test_every_workload_was_measured() -> None:
-    assert set(WORKLOADS) <= set(MEASURED) | {"windops-mcp-filesystem", "windops-mcp-postgres"}
+def template_resources() -> dict[str, dict[str, str]]:
+    """The sizes `make service` gives a new service: a typical service's, measured."""
+    text = (ROOT / "scripts/dev/service_template/deploy/deployment.yaml.tmpl").read_text()
+    block = text[text.index("          resources:") :].split("\n")[1:7]
+    sizes: dict[str, dict[str, str]] = {}
+    section = ""
+    for line in block:
+        key, _, value = line.strip().partition(":")
+        if not value.strip():
+            section = key
+        else:
+            sizes.setdefault(section, {})[key] = value.strip()
+    return sizes
+
+
+def test_every_workload_was_measured_or_is_new_with_the_templates_sizes() -> None:
+    """A service just made by `make service` runs nowhere yet: until `make capacity` measures it,
+    it has the sizes a typical service was measured at."""
+    template = template_resources()
+    for name in sorted(set(WORKLOADS) - set(MEASURED)):
+        resources = WORKLOADS[name]["resources"]
+        assert {k: {n: str(v) for n, v in resources[k].items()} for k in resources} == template, (
+            name
+        )
