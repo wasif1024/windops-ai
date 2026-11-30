@@ -78,11 +78,32 @@ no authentication of their own locally. Nothing outside the cluster can reach th
 network policies let in only the pods that send to them or read from them, such as fluent-bit and
 Grafana for Loki (ADR 0047).
 
+## Alerts
+
+Every alert has a severity and an owner, and Alertmanager routes it by both (SRS 10.3, ADR 0052). `make alerts-check`
+proves the rules are loaded and routed, end to end.
+
+| Owner | Alerts |
+| --- | --- |
+| platform | Services or data stores down, sustained errors or latency, open breakers, full bulkheads, restarting pods, outbox and event backlog, dead letters |
+| fleet | Stale, silent or delayed telemetry, refused samples, requests shed at the in-flight limit, stale weather |
+| agents | Runs paused while Claude is down, failing tools, model cost, exhausted budgets, dropped traces |
+| security | Failed sign-ins, access denials, sustained rate limiting, break-glass, administrator roles granted |
+| evaluation | The live suite failing or stopped |
+
+| Severity | Receiver | Sent |
+| --- | --- | --- |
+| critical | `<owner>-page` | After 10 seconds, then every hour |
+| warning | `<owner>` | After 30 seconds, then every 4 hours |
+| info | `<owner>-record` | Then every day |
+
+A critical alert holds back its owner's warnings in the same namespace. An alert with no owner goes to platform.
+
 ## Limits
 
 - The stack keeps data on one node, which suits local work only (SRS 2.4).
-- Alerts reach Alertmanager, but nothing sends them to a person yet. M13.7 adds the remaining SRS 10.3 alerts
-  and routing.
+- Locally, the receivers send nothing off the laptop: Alertmanager shows which receiver each alert reached. On Azure,
+  each receiver becomes an Azure Monitor action group, with its people, in M15.
 - Data store health comes from each store's readiness probe, memory and restarts. Query rates and
   database-level figures would need an exporter per store, each with its own login, which is not justified yet.
 - Fluent Bit runs as root, because it reads other containers' log files.

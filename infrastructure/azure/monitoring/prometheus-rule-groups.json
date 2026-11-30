@@ -9,9 +9,10 @@
           "alert": "WindopsTargetDown",
           "expression": "up == 0",
           "for": "PT5M",
-          "severity": 2,
+          "severity": 1,
           "labels": {
-            "severity": "warning"
+            "severity": "critical",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.workload }} in {{ $labels.namespace }} cannot be scraped"
@@ -24,7 +25,8 @@
           "for": "PT5M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.workload }} has an open breaker for {{ $labels.dependency }}"
@@ -37,7 +39,8 @@
           "for": "PT5M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.workload }} is refusing calls to {{ $labels.dependency }}: its bulkhead is full"
@@ -50,10 +53,39 @@
           "for": "PT1M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.pod }} in {{ $labels.namespace }} has restarted repeatedly"
+          },
+          "enabled": true
+        },
+        {
+          "alert": "WindopsServiceErrors",
+          "expression": "sum by (workload) (rate(windops_rpc_server_duration_seconds_count{rpc_status=~\"UNAVAILABLE|INTERNAL|UNKNOWN|DEADLINE_EXCEEDED|DATA_LOSS\"}[10m]))\n  / sum by (workload) (rate(windops_rpc_server_duration_seconds_count[10m])) > 0.05\nand sum by (workload) (rate(windops_rpc_server_duration_seconds_count[10m])) > 0.05\n",
+          "for": "PT10M",
+          "severity": 2,
+          "labels": {
+            "severity": "warning",
+            "owner": "platform"
+          },
+          "annotations": {
+            "summary": "{{ $labels.workload }} has failed more than 5% of its calls for 10 minutes"
+          },
+          "enabled": true
+        },
+        {
+          "alert": "WindopsServiceSlow",
+          "expression": "histogram_quantile(0.95, sum by (workload, rpc_method, le) (rate(windops_rpc_server_duration_seconds_bucket{rpc_method!~\".*(Stream|Watch|RunTask).*\"}[10m]))) > 5\n",
+          "for": "PT10M",
+          "severity": 2,
+          "labels": {
+            "severity": "warning",
+            "owner": "platform"
+          },
+          "annotations": {
+            "summary": "{{ $labels.rpc_method }} on {{ $labels.workload }} has taken over 5 s at p95 for 10 minutes"
           },
           "enabled": true
         }
@@ -69,7 +101,8 @@
           "for": "PT5M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.workload }} has outbox events waiting for over 5 minutes"
@@ -82,7 +115,8 @@
           "for": "PT1M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "{{ $labels.workload }} has outbox rows it cannot read"
@@ -95,7 +129,8 @@
           "for": "PT2M",
           "severity": 1,
           "labels": {
-            "severity": "critical"
+            "severity": "critical",
+            "owner": "platform"
           },
           "annotations": {
             "summary": "A data store in windops-data has no ready replica"
@@ -114,7 +149,8 @@
           "for": "PT2M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "fleet"
           },
           "annotations": {
             "summary": "{{ $labels.turbine_id }} in {{ $labels.tenant_id }} has sent no telemetry for over 5 minutes"
@@ -127,7 +163,8 @@
           "for": "PT15M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "fleet"
           },
           "annotations": {
             "summary": "{{ $value }} turbines in {{ $labels.tenant_id }} have a device credential but sent nothing for a day"
@@ -140,7 +177,8 @@
           "for": "PT10M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "fleet"
           },
           "annotations": {
             "summary": "Telemetry from {{ $labels.tenant_id }} arrives over 30 seconds late"
@@ -153,10 +191,39 @@
           "for": "PT1M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "fleet"
           },
           "annotations": {
             "summary": "The device route refused many samples from {{ $labels.tenant_id }}: {{ $labels.reason }}"
+          },
+          "enabled": true
+        },
+        {
+          "alert": "WindopsRequestsShed",
+          "expression": "sum by (service) (rate(windops_http_requests_shed_total[5m])) > 0",
+          "for": "PT10M",
+          "severity": 2,
+          "labels": {
+            "severity": "warning",
+            "owner": "fleet"
+          },
+          "annotations": {
+            "summary": "{{ $labels.service }} has refused requests at its in-flight limit for 10 minutes"
+          },
+          "enabled": true
+        },
+        {
+          "alert": "WindopsWeatherStale",
+          "expression": "sum(rate(windops_weather_forecasts_total{state!=\"fresh\"}[15m]))\n  / sum(rate(windops_weather_forecasts_total[15m])) > 0.5\n",
+          "for": "PT15M",
+          "severity": 2,
+          "labels": {
+            "severity": "warning",
+            "owner": "fleet"
+          },
+          "annotations": {
+            "summary": "Most forecasts have been stale or unavailable for 15 minutes"
           },
           "enabled": true
         }
@@ -173,6 +240,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "security",
             "category": "security"
           },
           "annotations": {
@@ -187,6 +255,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "security",
             "category": "security"
           },
           "annotations": {
@@ -201,6 +270,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "security",
             "category": "security"
           },
           "annotations": {
@@ -215,6 +285,7 @@
           "severity": 3,
           "labels": {
             "severity": "info",
+            "owner": "security",
             "category": "security"
           },
           "annotations": {
@@ -229,6 +300,7 @@
           "severity": 3,
           "labels": {
             "severity": "info",
+            "owner": "security",
             "category": "security"
           },
           "annotations": {
@@ -248,7 +320,8 @@
           "for": "PT1M",
           "severity": 2,
           "labels": {
-            "severity": "warning"
+            "severity": "warning",
+            "owner": "agents"
           },
           "annotations": {
             "summary": "An agent run reached its token or cost budget and stopped (LLM-010). Its audit record names the run"
@@ -262,6 +335,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "agents",
             "category": "agents"
           },
           "annotations": {
@@ -276,6 +350,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "agents",
             "category": "agents"
           },
           "annotations": {
@@ -290,6 +365,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "agents",
             "category": "agents"
           },
           "annotations": {
@@ -304,6 +380,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "agents",
             "category": "agents"
           },
           "annotations": {
@@ -324,6 +401,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "evaluation",
             "category": "evaluation"
           },
           "annotations": {
@@ -338,6 +416,7 @@
           "severity": 2,
           "labels": {
             "severity": "warning",
+            "owner": "evaluation",
             "category": "evaluation"
           },
           "annotations": {

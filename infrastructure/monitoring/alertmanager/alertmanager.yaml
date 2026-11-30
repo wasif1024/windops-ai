@@ -5,13 +5,89 @@ metadata:
   labels:
     app.kubernetes.io/name: windops-alertmanager
 data:
-  # M13.7 routes alerts by severity and owner. Until then they are visible only here.
+  # Routed by owner, then severity (SRS 10.3, M13.7, ADR 0052): critical pages the owner at once
+  # and every hour, a warning goes to the owner's queue every 4 hours, info is recorded daily. A
+  # rule without an owner goes to platform. Locally the receivers send nothing off the laptop:
+  # Alertmanager shows where each alert went. On Azure each is an action group (M15).
   alertmanager.yml: |
     route:
-      receiver: "null"
-      group_by: [alertname, namespace]
+      receiver: platform
+      group_by: [alertname, owner, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+      - matchers: [owner="platform"]
+        receiver: platform
+        routes:
+          - matchers: [severity="critical"]
+            receiver: platform-page
+            group_wait: 10s
+            repeat_interval: 1h
+          - matchers: [severity="info"]
+            receiver: platform-record
+            repeat_interval: 24h
+      - matchers: [owner="fleet"]
+        receiver: fleet
+        routes:
+          - matchers: [severity="critical"]
+            receiver: fleet-page
+            group_wait: 10s
+            repeat_interval: 1h
+          - matchers: [severity="info"]
+            receiver: fleet-record
+            repeat_interval: 24h
+      - matchers: [owner="agents"]
+        receiver: agents
+        routes:
+          - matchers: [severity="critical"]
+            receiver: agents-page
+            group_wait: 10s
+            repeat_interval: 1h
+          - matchers: [severity="info"]
+            receiver: agents-record
+            repeat_interval: 24h
+      - matchers: [owner="security"]
+        receiver: security
+        routes:
+          - matchers: [severity="critical"]
+            receiver: security-page
+            group_wait: 10s
+            repeat_interval: 1h
+          - matchers: [severity="info"]
+            receiver: security-record
+            repeat_interval: 24h
+      - matchers: [owner="evaluation"]
+        receiver: evaluation
+        routes:
+          - matchers: [severity="critical"]
+            receiver: evaluation-page
+            group_wait: 10s
+            repeat_interval: 1h
+          - matchers: [severity="info"]
+            receiver: evaluation-record
+            repeat_interval: 24h
+    # A critical alert holds back its owner's warnings in the same namespace: one outage, one page.
+    inhibit_rules:
+      - source_matchers: [severity="critical"]
+        target_matchers: [severity="warning"]
+        equal: [owner, namespace]
     receivers:
-      - name: "null"
+      - name: platform-page
+      - name: platform
+      - name: platform-record
+      - name: fleet-page
+      - name: fleet
+      - name: fleet-record
+      - name: agents-page
+      - name: agents
+      - name: agents-record
+      - name: security-page
+      - name: security
+      - name: security-record
+      - name: evaluation-page
+      - name: evaluation
+      - name: evaluation-record
 ---
 apiVersion: apps/v1
 kind: Deployment

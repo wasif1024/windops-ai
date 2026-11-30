@@ -1,4 +1,5 @@
-# The remaining SRS 10.3 alerts arrive in M13.7, with routing by severity and owner.
+# Every SRS 10.3 alert, each with its severity and owner, which Alertmanager routes by (M13.7,
+# ADR 0052): critical pages its owner, warning goes to its owner's queue, info is recorded.
 groups:
   - name: windops-platform
     rules:
@@ -6,7 +7,8 @@ groups:
         expr: up == 0
         for: 5m
         labels:
-          severity: warning
+          severity: critical
+          owner: platform
         annotations:
           summary: "{{ $labels.workload }} in {{ $labels.namespace }} cannot be scraped"
       - alert: WindopsCircuitBreakerOpen
@@ -14,6 +16,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.workload }} has an open breaker for {{ $labels.dependency }}"
       # A bulkhead refusing for minutes means a dependency is too slow for its share of the
@@ -23,6 +26,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.workload }} is refusing calls to {{ $labels.dependency }}: its bulkhead is full"
       # A crash loop is otherwise easy to miss, because Kubernetes keeps restarting the pod.
@@ -30,14 +34,40 @@ groups:
         expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~"windops-.*"}[6h])) >= 3
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.pod }} in {{ $labels.namespace }} has restarted repeatedly"
+      # Sustained errors: server faults, not a caller's own refusals, in more than 5% of a service's
+      # calls for 10 minutes, when it has any traffic to speak of (SRS 10.3).
+      - alert: WindopsServiceErrors
+        expr: |
+          sum by (workload) (rate(windops_rpc_server_duration_seconds_count{rpc_status=~"UNAVAILABLE|INTERNAL|UNKNOWN|DEADLINE_EXCEEDED|DATA_LOSS"}[10m]))
+            / sum by (workload) (rate(windops_rpc_server_duration_seconds_count[10m])) > 0.05
+          and sum by (workload) (rate(windops_rpc_server_duration_seconds_count[10m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: "{{ $labels.workload }} has failed more than 5% of its calls for 10 minutes"
+      # Sustained latency: a unary call's p95 past 5 seconds for 10 minutes. Streams and Sandbox tasks
+      # last as long as they must, and a batch evaluation of a turbine takes a few seconds (M13.5).
+      - alert: WindopsServiceSlow
+        expr: |
+          histogram_quantile(0.95, sum by (workload, rpc_method, le) (rate(windops_rpc_server_duration_seconds_bucket{rpc_method!~".*(Stream|Watch|RunTask).*"}[10m]))) > 5
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: "{{ $labels.rpc_method }} on {{ $labels.workload }} has taken over 5 s at p95 for 10 minutes"
   - name: windops-events
     rules:
       - alert: WindopsDeadLetterMessages
         expr: increase(jetstream_stream_total_messages{stream_name="WINDOPS_DEAD_LETTER"}[1h]) > 0
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "A message reached the dead-letter stream. Run: make dead-letters"
       - alert: WindopsOutboxBacklog
@@ -45,12 +75,14 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.workload }} has outbox events waiting for over 5 minutes"
       - alert: WindopsOutboxRowsSetAside
         expr: max by (workload) (windops_outbox_failed) > 0
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.workload }} has outbox rows it cannot read"
       - alert: WindopsConsumerLag
@@ -58,6 +90,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: platform
         annotations:
           summary: "{{ $labels.consumer_name }} is behind on {{ $labels.stream_name }}"
       - alert: WindopsDataStoreDown
@@ -67,6 +100,7 @@ groups:
         for: 2m
         labels:
           severity: critical
+          owner: platform
         annotations:
           summary: "A data store in windops-data has no ready replica"
   # SRS 10.3: stale data and failed ingestion, for the Data Freshness dashboard (M4.9).
@@ -78,6 +112,7 @@ groups:
         for: 2m
         labels:
           severity: warning
+          owner: fleet
         annotations:
           summary: "{{ $labels.turbine_id }} in {{ $labels.tenant_id }} has sent no telemetry for over 5 minutes"
       # After a day without a sample, a turbine has no age any more, only this count.
@@ -86,6 +121,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: fleet
         annotations:
           summary: "{{ $value }} turbines in {{ $labels.tenant_id }} have a device credential but sent nothing for a day"
       - alert: WindopsTelemetryDelayed
@@ -95,6 +131,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: fleet
         annotations:
           summary: "Telemetry from {{ $labels.tenant_id }} arrives over 30 seconds late"
       # A reason seen for the first time counts from its first sample, as increase() needs two.
@@ -104,8 +141,31 @@ groups:
           and windops_telemetry_ingest_samples_total{outcome="rejected"} offset 10m or windops_telemetry_ingest_samples_total{outcome="rejected"}) > 50
         labels:
           severity: warning
+          owner: fleet
         annotations:
           summary: "The device route refused many samples from {{ $labels.tenant_id }}: {{ $labels.reason }}"
+      # Past its limit in flight, a service refuses at once so it cannot be killed for memory, and a
+      # device sends again: right for a burst, a capacity problem if it lasts (ADR 0050).
+      - alert: WindopsRequestsShed
+        expr: sum by (service) (rate(windops_http_requests_shed_total[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+          owner: fleet
+        annotations:
+          summary: "{{ $labels.service }} has refused requests at its in-flight limit for 10 minutes"
+      # Most forecasts answered stale or unavailable: the provider is down or turned off, and
+      # decisions that need weather fail closed meanwhile (SRS 7.7).
+      - alert: WindopsWeatherStale
+        expr: |
+          sum(rate(windops_weather_forecasts_total{state!="fresh"}[15m]))
+            / sum(rate(windops_weather_forecasts_total[15m])) > 0.5
+        for: 15m
+        labels:
+          severity: warning
+          owner: fleet
+        annotations:
+          summary: "Most forecasts have been stale or unavailable for 15 minutes"
   # SRS 10.3: suspicious authorization failures and security-relevant administrator events.
   - name: windops-security
     rules:
@@ -113,6 +173,7 @@ groups:
         expr: sum(increase(keycloak_user_events_total{realm="windops",event="login",error!=""}[10m])) > 20
         labels:
           severity: warning
+          owner: security
           category: security
         annotations:
           summary: "More than 20 failed sign-ins in 10 minutes. See the Security dashboard"
@@ -120,6 +181,7 @@ groups:
         expr: sum(increase(windops_audit_records_total{action="authorization.denied"}[10m])) > 20
         labels:
           severity: warning
+          owner: security
           category: security
         annotations:
           summary: "More than 20 access denials in 10 minutes. The administrator console lists who and what"
@@ -127,6 +189,7 @@ groups:
         expr: sum(increase(apisix_http_status{code="429"}[10m])) > 100
         labels:
           severity: warning
+          owner: security
           category: security
         annotations:
           summary: "The gateway refused more than 100 requests for their rate in 10 minutes"
@@ -134,6 +197,7 @@ groups:
         expr: sum(increase(windops_audit_records_total{action="authorization.break_glass.started"}[5m])) > 0
         labels:
           severity: info
+          owner: security
           category: security
         annotations:
           summary: "A Platform Administrator started break-glass access to a tenant (RBAC-003)"
@@ -141,6 +205,7 @@ groups:
         expr: sum by (action) (increase(windops_audit_records_total{action=~"authorization\\.role\\.granted\\.(tenant|platform)-administrator"}[5m])) > 0
         labels:
           severity: info
+          owner: security
           category: security
         annotations:
           summary: "An administrator role was granted: {{ $labels.action }}"
@@ -156,6 +221,7 @@ groups:
           or windops_audit_records_total{action="agent_run.budget_exhausted"}) > 0
         labels:
           severity: warning
+          owner: agents
         annotations:
           summary: "An agent run reached its token or cost budget and stopped (LLM-010). Its audit record names the run"
       # SRS 7.7: Claude down. Runs pause, resumable, and resume by themselves once it answers;
@@ -167,6 +233,7 @@ groups:
           or windops_agent_runs_paused_claude_down_total) > 0
         labels:
           severity: warning
+          owner: agents
           category: agents
         annotations:
           summary: "Claude cannot be reached, so agent runs are paused. They resume when it answers, or an operator resumes them"
@@ -178,6 +245,7 @@ groups:
           or windops_agent_traces_dropped_total) > 0
         labels:
           severity: warning
+          owner: agents
           category: agents
         annotations:
           summary: "Agent traces could not be sent to LangSmith and were dropped. The audit trail is complete"
@@ -190,6 +258,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: agents
           category: agents
         annotations:
           summary: "{{ $labels.agent }}'s calls to {{ $labels.server }} {{ $labels.tool }} keep failing"
@@ -201,6 +270,7 @@ groups:
           and windops_llm_cost_usd_total offset 1h or windops_llm_cost_usd_total) > 20
         labels:
           severity: warning
+          owner: agents
           category: agents
         annotations:
           summary: "Claude cost more than $20 in the last hour: {{ $value | printf \"%.2f\" }} USD"
@@ -213,6 +283,7 @@ groups:
         expr: windops_live_suite_passed == 0
         labels:
           severity: warning
+          owner: evaluation
           category: evaluation
         annotations:
           summary: "The live suite's latest run failed: ListLiveRuns names the checks that did"
@@ -221,6 +292,7 @@ groups:
         expr: time() - windops_live_suite_finished_seconds > 2 * 86400
         labels:
           severity: warning
+          owner: evaluation
           category: evaluation
         annotations:
           summary: "The live suite has not finished a run in two days"
