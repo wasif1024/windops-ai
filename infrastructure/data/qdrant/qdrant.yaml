@@ -104,7 +104,7 @@ spec:
               port: http
               scheme: HTTPS
             periodSeconds: 2
-            failureThreshold: 60
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /readyz
@@ -118,13 +118,13 @@ spec:
               scheme: HTTPS
             periodSeconds: 10
             timeoutSeconds: 5
-          # Starting values. Replace them with measured figures (SRS 11).
+          # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 10m
+              memory: 144Mi
             limits:
-              cpu: "1"
+              cpu: 1000m
               memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false

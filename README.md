@@ -418,6 +418,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [0048](docs/adr/0048-each-tenant-turns-off-its-egress-paths.md) | Each tenant turns off its own egress paths, and every screen that depends on one says why |
 | [0049](docs/adr/0049-autoscalers-on-cpu-and-round-robin-grpc.md) | Autoscalers on CPU for every stateless workload, and gRPC calls spread across replicas by round robin |
 | [0050](docs/adr/0050-load-tests-measure-and-what-they-found.md) | Load tests that measure and record, and the four defects they found |
+| [0051](docs/adr/0051-sizes-from-measurement-and-starts-that-finish.md) | Every workload sized from measurement, and starts given time to finish, which ended the restart storms |
 
 ## Repository layout
 

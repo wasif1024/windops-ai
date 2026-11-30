@@ -89,7 +89,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -100,13 +100,14 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured in M6.3: about 90Mi, after a real forecast.
           resources:
             requests:
-              cpu: 25m
-              memory: 128Mi
+              cpu: 20m
+              memory: 112Mi
             limits:
-              cpu: 250m
+              cpu: 1000m
               memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false

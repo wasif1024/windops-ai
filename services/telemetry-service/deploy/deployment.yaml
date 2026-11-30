@@ -127,7 +127,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -138,13 +138,14 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured on the demo fleet (M4.10): about 170Mi steady, as it summarizes, labels,
           # transforms CMS windows and watches freshness. Upkeep run by hand in the pod, as the
           # checks do, adds a second process, and 192Mi was killed for it. CPU is a starting value.
           resources:
             requests:
-              cpu: 25m
-              memory: 192Mi
+              cpu: 110m
+              memory: 128Mi
             limits:
               # CPU: devices, summaries and the detector's reads together held 250m in M5.3. By M10.7,
               # with evidence, verification and drift reading it too, 500m was throttled in a third

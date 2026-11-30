@@ -104,7 +104,7 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -115,18 +115,19 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           # Memory measured on the demo fleet (M5.2): about 115Mi after a dry run, which holds about
           # two hours of a turbine's readings while it works. CPU is a starting value.
           resources:
             requests:
-              cpu: 25m
-              memory: 160Mi
+              cpu: 110m
+              memory: 128Mi
             limits:
               # CPU: after a restart, every streaming turbine's first run reads two hours, which held 250m.
               # By M10.7, with drift and verification running the rules too, 500m was throttled in
               # one period of five.
-              cpu: 750m
-              memory: 384Mi
+              cpu: 1000m
+              memory: 448Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

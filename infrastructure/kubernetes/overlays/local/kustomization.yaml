@@ -14,5 +14,15 @@ patches:
       - op: replace
         path: /spec/replicas
         value: 1
+      # Replace each pod rather than start its successor beside it: on one node, a release
+      # restarting every service at once would otherwise hold two of each, and more than the
+      # node's CPU and memory (M13.6, ADR 0051).
+      - op: replace
+        path: /spec/strategy
+        value:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
 # The environment's name, log level and addresses are settings, in windops-settings: .env locally
 # (make config), and the pipeline's variables elsewhere. See .env.example.
