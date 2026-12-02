@@ -31,7 +31,7 @@ _KINDS: dict[str, str] = {
 }
 # Everything below a space except tab and newline, and the Unicode controls that can reorder or
 # hide text on screen.
-_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 _MARKER = re.compile(r"<<<\s*(?:end\s+)?untrusted", re.IGNORECASE)
 
 
