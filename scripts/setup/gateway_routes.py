@@ -32,6 +32,30 @@ DEPLOYMENT = "deployment/windops-gateway"
 ADMIN_PORT = 9180
 
 
+# Every answer through the gateway: HTTPS only from now on, and no guessing at content types. An
+# API answer also forbids being framed or cached, as it holds a tenant's data. The frontend's own
+# Content-Security-Policy comes from its server (M14.1, docs/security/findings.md).
+SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+}
+API_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cache-Control": "no-store",
+}
+
+
+def with_security_headers(route: dict[str, Any]) -> dict[str, Any]:
+    """The route, with its answers given the security headers (set, so none is ever doubled)."""
+    uris = route.get("uris") or [route.get("uri", "")]
+    headers = dict(SECURITY_HEADERS)
+    if any(str(uri).startswith("/api/") for uri in uris):
+        headers.update(API_HEADERS)
+    rewrite = route.setdefault("plugins", {}).setdefault("response-rewrite", {})
+    rewrite.setdefault("headers", {}).setdefault("set", {}).update(headers)
+    return route
+
+
 class RouteError(Exception):
     """A route file is invalid, or could not be applied."""
 
@@ -81,7 +105,7 @@ def load_routes(
     for path in sorted(directory.glob("*.json")):
         route = json.loads(fill_in(path.name, path.read_text(), settings))
         validate_route(path.name, route)
-        routes[path.stem] = route
+        routes[path.stem] = with_security_headers(route)
     return routes
 
 

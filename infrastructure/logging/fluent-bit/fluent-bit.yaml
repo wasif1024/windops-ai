@@ -130,6 +130,9 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            # The runtime's default system call filter, as every other workload has (M14.1).
+            seccompProfile:
+              type: RuntimeDefault
             capabilities:
               drop: [ALL]
               add: [DAC_READ_SEARCH]

@@ -1,7 +1,9 @@
 # Security
 
 How WindOps protects identities, tenants, data and the API, and how to see that it is working. It covers SRS 9
-and the SEC requirements in Phase 3. Roles and permissions are in [rbac.md](rbac.md).
+and the SEC requirements in Phase 3. Roles and permissions are in [rbac.md](rbac.md). The
+[threat model](security/threat-model.md) maps each threat to what stops it, and the
+[findings register](security/findings.md) keeps every finding and its status (M14.1).
 
 ```mermaid
 flowchart LR
@@ -113,6 +115,7 @@ Each has `category: security`. Routing by severity and owner arrives in M13.7.
 | `make edge-check`, `make gateway-policy-check`, `make bff-check` | HTTPS, token checks, CORS and rate limits at the edge |
 | `make admin-api-check`, `make platform-api-check`, `make frontend-check` | The consoles, with real sign-ins, step-up and refusals |
 | `make security-check` | Each Security dashboard panel and alert has data behind it, from real refusals |
+| `make pentest` | Forged tokens, injection, hidden paths, management interfaces, security headers and forged internal identities, attacked as an outsider and an operator ([findings](security/findings.md)) |
 | `make phase-3-gate` | All of the above, and the Audit Service's check, in one run of about 40 minutes (SRS 12) |
 
 ## Known limits

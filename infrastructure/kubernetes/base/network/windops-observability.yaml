@@ -396,6 +396,8 @@ spec:
     - ports:
       - port: '9963'
         protocol: TCP
+      - port: '10250'
+        protocol: TCP
   - toEntities:
     - kube-apiserver
     toPorts:

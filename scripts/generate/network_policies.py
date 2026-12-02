@@ -147,7 +147,7 @@ EDGE = "windops-gateway"
 PROMETHEUS = Peer("windops-prometheus", "windops-observability", 0)
 CERT_MANAGER_METRICS = 9402
 # Cilium's operator runs on the node's own network, so it is the host to Cilium, not a pod.
-HOST_METRICS = {9963: "Cilium's operator"}
+HOST_METRICS = {9963: "Cilium's operator", 10250: "each kubelet's container figures"}
 
 
 @dataclass

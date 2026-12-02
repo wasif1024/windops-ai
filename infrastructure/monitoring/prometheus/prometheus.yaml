@@ -11,8 +11,9 @@ rules:
   - apiGroups: [""]
     resources: [nodes, pods]
     verbs: [get, list, watch]
+  # Each kubelet's metrics only. Never nodes/proxy, which reaches the rest of the kubelet (M14.1).
   - apiGroups: [""]
-    resources: [nodes/proxy]
+    resources: [nodes/metrics]
     verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

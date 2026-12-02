@@ -107,6 +107,7 @@ def test_gateway_enables_only_the_plugins_it_uses() -> None:
         "cors",
         "limit-count",
         "openid-connect",
+        "response-rewrite",
     ]
     # Counts only, on a port Prometheus scrapes inside the pod network.
     assert config["plugin_attr"]["prometheus"]["export_addr"]["port"] == 9091
@@ -309,3 +310,17 @@ def test_the_device_route_skips_user_sign_in_and_checks_the_services_certificate
         "windops-telemetry.windops-application.svc.cluster.local:8443"
     ]
     assert upstream["checks"]["active"]["https_verify_certificate"] is True
+
+
+def test_every_answer_gets_hsts_and_nosniff_and_api_answers_more() -> None:
+    from scripts.setup.gateway_routes import API_HEADERS, SECURITY_HEADERS
+
+    for name, route in load_routes().items():
+        set_ = route["plugins"]["response-rewrite"]["headers"]["set"]
+        assert SECURITY_HEADERS.items() <= set_.items(), name
+        api = any(str(u).startswith("/api/") for u in route.get("uris") or [route.get("uri")])
+        assert (API_HEADERS.items() <= set_.items()) == api, name
+
+
+def test_answers_name_no_server_version() -> None:
+    assert gateway_config()["apisix"]["enable_server_tokens"] is False
