@@ -89,5 +89,5 @@ make policy-check   # on the cluster: a real case judged, a site's own limit, an
 ## Build the image
 
 ```bash
-docker build -f services/policy-service/Dockerfile -t windops-policy:local .
+docker build -f services/policy-service/Dockerfile -t localhost:5000/windops-policy:local .
 ```

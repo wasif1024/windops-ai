@@ -26,13 +26,15 @@ from scripts.setup.provision_postgres import (
     provisioning_sql,
 )
 from scripts.setup.provision_postgres import NAMESPACE as DATA_NAMESPACE
+from scripts.setup.publish_images import publish, reference
 from scripts.setup.run_migrations import MigrationError, run_job
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 DIRECTORY = "migrate-probe-service"
 SHORT = "migrate-probe"
 PACKAGE = "windops_migrate_probe"
-IMAGE = "windops-migrate-probe:local"
+WORKLOAD = "windops-migrate-probe"
+IMAGE = reference(WORKLOAD)
 NAMESPACE = "windops-application"
 DATABASE = database_name(SHORT)
 SECRET = f"windops-{SHORT}-database"
@@ -148,6 +150,8 @@ def build_with(root: Path, *revisions: tuple[str, str]) -> None:
         "docker", "build", "-q", "-f", f"services/{DIRECTORY}/Dockerfile", "-t", IMAGE, ".",
         cwd=root, env=minikube_docker_env(),
     )  # fmt: skip
+    # Only a signed image may run (ADR 0054); each build is a new digest to sign.
+    publish([WORKLOAD], roll=False)
 
 
 def applied_version() -> str:

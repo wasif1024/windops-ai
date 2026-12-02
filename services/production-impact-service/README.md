@@ -76,5 +76,5 @@ make impact-check   # on the cluster: an estimate from live telemetry, a site's 
 ## Build the image
 
 ```bash
-docker build -f services/production-impact-service/Dockerfile -t windops-production-impact:local .
+docker build -f services/production-impact-service/Dockerfile -t localhost:5000/windops-production-impact:local .
 ```

@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: windops-knowledge:local
+          image: localhost:5000/windops-knowledge:local
           imagePullPolicy: IfNotPresent
           command: [python, -m, windops_migrations, upgrade, windops_knowledge]
           env:

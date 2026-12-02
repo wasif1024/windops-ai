@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: audit
-          image: windops-audit:local
+          image: localhost:5000/windops-audit:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

@@ -64,6 +64,18 @@ flowchart LR
 - **CI** runs CodeQL, a secret scan (gitleaks), a dependency audit and an image scan on every pull request. Findings are
   fixed, never dismissed.
 
+## Supply chain
+
+SRS 9.5, [ADR 0054](adr/0054-signed-images-checked-at-admission.md).
+
+- **Pinned:** GitHub Actions by commit, every base and third-party image by digest, Python by `uv.lock` and the
+  frontend by `package-lock.json`. Tests keep each so.
+- **Signed:** `make images` pushes each image to the cluster's own registry, as `localhost:5000/windops-<name>`, and
+  signs its digest with a local cosign key. The key pair is generated once, into files git ignores.
+- **Checked:** Sigstore's policy controller refuses any pod in `windops-system`, `windops-application` and
+  `windops-mcp` whose image is not signed by that key. The only exceptions are the gateway's two pinned third-party
+  images. It fails closed: while it is down, no new pod starts there.
+
 ## Audit
 
 Every denial, administrative change and break-glass use is recorded, in the same transaction as the change, through
@@ -116,6 +128,7 @@ Each has `category: security`. Routing by severity and owner arrives in M13.7.
 | `make admin-api-check`, `make platform-api-check`, `make frontend-check` | The consoles, with real sign-ins, step-up and refusals |
 | `make security-check` | Each Security dashboard panel and alert has data behind it, from real refusals |
 | `make pentest` | Forged tokens, injection, hidden paths, management interfaces, security headers and forged internal identities, attacked as an outsider and an operator ([findings](security/findings.md)) |
+| `make signing-check` | Only images signed by `make images` start: unsigned, signed by another key, replaced after signing, or from elsewhere are refused |
 | `make phase-3-gate` | All of the above, and the Audit Service's check, in one run of about 40 minutes (SRS 12) |
 
 ## Known limits

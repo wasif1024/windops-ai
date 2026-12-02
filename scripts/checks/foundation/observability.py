@@ -22,6 +22,7 @@ from windops_grpc import VerifiedIdentity, sign_identity
 from scripts.checks.foundation.cluster import IGNORED, kubectl, minikube_docker_env, run
 from scripts.lib.tls_client import blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
+from scripts.setup.publish_images import publish, reference
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 OBSERVABILITY = "windops-observability"
@@ -30,7 +31,7 @@ DIRECTORY = "observe-probe-service"
 WORKLOAD = "windops-observe-probe"
 HOST = f"{WORKLOAD}.windops-application.svc.cluster.local"
 PACKAGE = "windops_observe_probe"
-IMAGE = f"{WORKLOAD}:local"
+IMAGE = reference(WORKLOAD)
 DASHBOARDS = REPOSITORY / "infrastructure" / "monitoring" / "grafana" / "dashboards"
 GRAFANA_PASSWORD_FILE = REPOSITORY / "infrastructure" / "minikube" / "secrets.local.grafana.env"
 IDENTITY_KEY_FILE = REPOSITORY / "infrastructure" / "minikube" / "secrets.local.env"
@@ -85,6 +86,7 @@ def deploy_probe(root: Path) -> dict[str, str]:
         "docker", "build", "-q", "-f", f"services/{DIRECTORY}/Dockerfile", "-t", IMAGE, ".",
         cwd=root, env=env,
     )  # fmt: skip
+    publish([WORKLOAD], roll=False)
     kubectl("apply", "--kustomize", f"{root}/services/{DIRECTORY}/deploy")
     kubectl(
         "rollout", "status", f"deployment/{WORKLOAD}", f"--namespace={APPLICATION}",

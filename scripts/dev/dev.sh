@@ -86,13 +86,6 @@ else
   echo "Running."
 fi
 
-restart_workloads() {
-  # Images keep the tag :local, so a rebuilt one is picked up only by a restart.
-  for namespace in windops-system windops-application; do
-    kube rollout restart deployment --namespace="$namespace" >/dev/null
-  done
-}
-
 seed() {
   make identity-seed
   make authorization-seed
@@ -103,19 +96,20 @@ seed() {
 
 if ! kube get deployment windops-web-bff --namespace=windops-system >/dev/null 2>&1; then
   step "First run: deploying WindOps (this takes a while)"
+  # Images first: only signed ones may run, and Keycloak starts in make infra (ADR 0054).
+  make images
   make secrets
   make infra
-  make images
   make migrate
   make services
   make gateway-routes
   seed
 elif [ "$REBUILD" -eq 1 ]; then
   step "Rebuilding the images and redeploying"
+  # make images rolls out each workload whose image changed.
   make images
   make migrate
   make services
-  restart_workloads
 fi
 
 step "Waiting for WindOps to be ready"

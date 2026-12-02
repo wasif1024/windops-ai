@@ -11,7 +11,7 @@ uv run pytest services/sample-caller-service/tests
 ## Build the image
 
 ```bash
-docker build -f services/sample-caller-service/Dockerfile -t windops-sample-caller:local .
+docker build -f services/sample-caller-service/Dockerfile -t localhost:5000/windops-sample-caller:local .
 ```
 
 ## What the scaffold provides

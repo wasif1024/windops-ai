@@ -29,6 +29,8 @@ from scripts.setup.provision_postgres import (
     database_name,
     read_passwords,
 )
+from scripts.setup.publish_images import PUBLIC_KEY as IMAGE_SIGNING_PUBLIC_KEY
+from scripts.setup.publish_images import ensure_signing_key
 from scripts.setup.redis_access import ADMIN_USER as REDIS_ADMIN_USER
 from scripts.setup.redis_access import CACHE_SERVICES, acl_file
 from scripts.setup.redis_access import HOST as REDIS_HOST
@@ -119,6 +121,31 @@ def apply_agent_token_key() -> None:
         ]
     )  # fmt: skip
     print("Applied the agent token key to windops-system")
+
+
+SIGNING_NAMESPACE_MANIFEST = (
+    REPOSITORY / "infrastructure" / "security" / "policy-controller" / "namespace.yaml"
+)
+IMAGE_SIGNING_SECRET = "windops-image-signing"  # noqa: S105  # A Secret's name, not a key.
+
+
+def apply_image_signing_key() -> None:
+    """The public half of the key `make images` signs with, for the policy controller (ADR 0054)."""
+    created = ensure_signing_key()
+    print(f"{'Created' if created else 'Using'} {IMAGE_SIGNING_PUBLIC_KEY.name}")
+    subprocess.run(
+        ["kubectl", "--context", CONTEXT, "apply", f"--filename={SIGNING_NAMESPACE_MANIFEST}"],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    apply_manifests(
+        [
+            secret_manifest(
+                IMAGE_SIGNING_SECRET, "cosign-system",
+                {"cosign.pub": IMAGE_SIGNING_PUBLIC_KEY.read_text()},
+            )
+        ]
+    )  # fmt: skip
+    print("Applied the image signing public key to cosign-system")
 
 
 def ensure_secrets_file(path: Path, key: str) -> bool:
@@ -325,6 +352,7 @@ def main() -> int:
         apply_nats_secrets()
         apply_provider_secrets()
         apply_agent_token_key()
+        apply_image_signing_key()
     except subprocess.CalledProcessError as error:
         # Never print the rendered manifest, because it contains the key.
         print(f"Could not apply a secret: {error.stderr}", file=sys.stderr)

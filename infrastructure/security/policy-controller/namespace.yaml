@@ -1,0 +1,11 @@
+# The admission controller that checks image signatures (ADR 0054). `make secrets` applies this
+# first, as it puts the signing key's public half here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cosign-system
+  labels:
+    app.kubernetes.io/part-of: windops
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

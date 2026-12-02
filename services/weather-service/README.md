@@ -51,5 +51,5 @@ make weather-check   # on the cluster: a real Open-Meteo forecast, the cache, wh
 ## Build the image
 
 ```bash
-docker build -f services/weather-service/Dockerfile -t windops-weather:local .
+docker build -f services/weather-service/Dockerfile -t localhost:5000/windops-weather:local .
 ```

@@ -11,7 +11,7 @@ uv run pytest services/{{directory}}/tests
 ## Build the image
 
 ```bash
-docker build -f services/{{directory}}/Dockerfile -t {{workload}}:local .
+docker build -f services/{{directory}}/Dockerfile -t localhost:5000/{{workload}}:local .
 ```
 
 ## What the scaffold provides

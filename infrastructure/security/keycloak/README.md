@@ -7,7 +7,7 @@ a signed-in user may do, once M3.5 adds it. Keycloak keeps its data in its own d
 
 ```bash
 make secrets         # creates its administrator password and database login
-make images          # builds windops-keycloak:local
+make images          # builds localhost:5000/windops-keycloak:local
 make infra           # deploys it
 make identity-seed   # creates the realm, tenants, client and demo users
 ```

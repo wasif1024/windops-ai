@@ -70,7 +70,7 @@ make asset-check   # on the cluster: isolation, scoped reads, changes, the audit
 ## Build the image
 
 ```bash
-docker build -f services/asset-service/Dockerfile -t windops-asset:local .
+docker build -f services/asset-service/Dockerfile -t localhost:5000/windops-asset:local .
 ```
 
 ## Limits

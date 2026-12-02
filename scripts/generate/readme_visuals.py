@@ -279,7 +279,7 @@ HOP_CONTROLS = (
             Control("Every namespace denies all traffic by default"),
             Control("Every change passes lint, types, tests, CodeQL and secret scans"),
             Control("On Azure, no stored secrets: Workload ID and Key Vault"),
-            Control("Signed container images", "M14.2"),
+            Control("Only signed container images run"),
         ),
     ),
 )

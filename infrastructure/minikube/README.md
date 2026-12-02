@@ -8,13 +8,15 @@ directly, so they do not change other Minikube clusters or your current `kubectl
 Set Docker Desktop to at least 6 CPUs and 11 GB of memory, then run:
 
 ```bash
-make cluster         # start the cluster with Cilium and metrics-server
+make cluster         # start the cluster with Cilium, metrics-server and its image registry
+make images          # build every image, then push and sign it in the cluster's registry
 make secrets         # create namespaces and local secrets, using ignored files
-make infra           # create the namespaces, cert-manager, etcd, data stores, Keycloak and observability
-make images          # build service images into the cluster
+make infra           # create the namespaces, signature checks, cert-manager, etcd, data stores, Keycloak and observability
 ```
 
-`make secrets` generates `secrets.local.*` files once. Git ignores them, so never commit them.
+`make images` and `make secrets` generate `secrets.local.*` files once, including the key pair images are signed
+with. Git ignores them, so never commit them. Images come first: only signed images may run in the windops
+namespaces, and Keycloak starts in `make infra` ([ADR 0054](../../docs/adr/0054-signed-images-checked-at-admission.md)).
 
 `make infra` and `make services` also put the settings from `.env` into the `windops-settings` ConfigMap, the same
 as `make config`. See [Settings and provider keys](../../README.md#settings-and-provider-keys). `make dev` runs all

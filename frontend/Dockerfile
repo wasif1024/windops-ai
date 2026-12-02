@@ -1,5 +1,5 @@
 # The browser's application: built with Node, then served by an unprivileged nginx (DEP-001).
-#   docker build -t windops-frontend:local frontend
+#   docker build -t localhost:5000/windops-frontend:local frontend
 FROM node:24.19.0-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

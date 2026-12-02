@@ -9,6 +9,8 @@ CONTRACTS_BASELINE ?= origin/main
 CLUSTER := $(or $(shell python3 scripts/lib/settings.py WINDOPS_KUBE_CONTEXT 2>/dev/null),windops)
 OVERLAY ?= local
 KUBERNETES_DIR := infrastructure/kubernetes
+# The cluster's own registry, on the node (ADR 0054). Images are pushed and signed there.
+REGISTRY := localhost:5000
 
 # Targets a later module delivers, as <target>:<module>. They fail until then, so a
 # command that does nothing yet can never look like it passed.
@@ -16,7 +18,7 @@ PLANNED_TARGETS := \
 	seed-demo:M14.5 \
 	smoke-test:M14.5
 
-.PHONY: help dev chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
+.PHONY: help dev chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest signing-check gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
 
 help: ## Show the available commands
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | sed -E 's/:.*## /|/' | awk -F'|' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -74,30 +76,36 @@ service: ## Create a service from the template: make service NAME=telemetry-serv
 	@test -n "$(NAME)" || { echo "Usage: make service NAME=telemetry-service" >&2; exit 1; }
 	uv run python -m scripts.dev.new_service "$(NAME)" $(if $(DATABASE),--database,)
 
-images: ## Build an image for every service, into the cluster's image store
+images: ## Build every image in the cluster, then push, sign and roll out what changed (ADR 0054)
 	@eval "$$(minikube -p $(CLUSTER) docker-env --shell bash)"; \
+	built=""; \
 	for dockerfile in services/*/Dockerfile; do \
 		[ -f "$$dockerfile" ] || { echo "No services to build yet."; exit 0; }; \
 		service="$$(basename "$$(dirname "$$dockerfile")")"; \
 		name="windops-$${service%-service}"; \
-		echo "Building $$name:local"; \
-		docker build -q -f "$$dockerfile" -t "$$name:local" . || exit 1; \
+		echo "Building $(REGISTRY)/$$name:local"; \
+		docker build -q -f "$$dockerfile" -t "$(REGISTRY)/$$name:local" . || exit 1; \
+		built="$$built $$name"; \
 	done; \
 	for dockerfile in mcp-servers/*/Dockerfile; do \
 		server="$$(basename "$$(dirname "$$dockerfile")")"; \
 		name="windops-mcp-$${server%-mcp}"; \
-		echo "Building $$name:local"; \
-		docker build -q -f "$$dockerfile" -t "$$name:local" . || exit 1; \
+		echo "Building $(REGISTRY)/$$name:local"; \
+		docker build -q -f "$$dockerfile" -t "$(REGISTRY)/$$name:local" . || exit 1; \
+		built="$$built $$name"; \
 	done; \
-	echo "Building windops-simulator:local"; \
-	docker build -q -f simulator/Dockerfile -t windops-simulator:local . || exit 1; \
-	echo "Building windops-frontend:local"; \
-	docker build -q -t windops-frontend:local frontend || exit 1; \
+	echo "Building $(REGISTRY)/windops-simulator:local"; \
+	docker build -q -f simulator/Dockerfile -t $(REGISTRY)/windops-simulator:local . || exit 1; \
+	echo "Building $(REGISTRY)/windops-frontend:local"; \
+	docker build -q -t $(REGISTRY)/windops-frontend:local frontend || exit 1; \
+	built="$$built windops-simulator windops-frontend"; \
 	for dockerfile in infrastructure/docker/*/Dockerfile; do \
 		name="windops-$$(basename "$$(dirname "$$dockerfile")")"; \
-		echo "Building $$name:local"; \
-		docker build -q -t "$$name:local" "$$(dirname "$$dockerfile")" || exit 1; \
-	done
+		echo "Building $(REGISTRY)/$$name:local"; \
+		docker build -q -t "$(REGISTRY)/$$name:local" "$$(dirname "$$dockerfile")" || exit 1; \
+		built="$$built $$name"; \
+	done; \
+	uv run python -m scripts.setup.publish_images $$built
 
 scaffold-check: ## Generate, build and run a throwaway service to prove the template works
 	uv run python -m scripts.checks.foundation.scaffold $(SCAFFOLD_ARGS)
@@ -109,6 +117,9 @@ cluster: ## Start the local cluster on Cilium, with SRS 11.4 settings for a 16 G
 		--kubernetes-version=v1.35.1 --cpus=6 --memory=10240 --cni=cilium --keep-context || exit 1; \
 	minikube -p $(CLUSTER) addons enable metrics-server || exit 1; \
 	if [ -n "$$previous" ]; then kubectl config use-context "$$previous" >/dev/null; fi
+	@# The registry make images pushes and signs to (ADR 0054).
+	kubectl --context $(CLUSTER) apply --kustomize infrastructure/security/registry
+	kubectl --context $(CLUSTER) rollout status deployment/registry --namespace=windops-registry --timeout=180s
 
 cluster-stop: ## Stop the local cluster and free its memory, keeping its data
 	minikube stop -p $(CLUSTER) --keep-context-active
@@ -119,10 +130,16 @@ cluster-delete: ## Delete the local cluster and all its data
 cluster-check: ## Deploy a throwaway service to prove the manifests work on the cluster
 	uv run python -m scripts.checks.foundation.cluster
 
-infra: ## Create the namespaces, network policies, cert-manager, etcd, data stores, Keycloak and observability
+infra: ## Create the namespaces, network policies, image signature checks, cert-manager, etcd, data stores, Keycloak and observability
 	kubectl --context $(CLUSTER) apply --kustomize $(KUBERNETES_DIR)/base/namespaces
 	@# Before any workload, so each starts under default-deny (K8S-001, ADR 0047).
 	kubectl --context $(CLUSTER) apply --kustomize $(KUBERNETES_DIR)/base/network
+	@# Before any workload of ours, so each must run a signed image (SRS 9.5, ADR 0054). Its
+	@# webhook checks each policy, so the policies follow once it is ready.
+	kubectl --context $(CLUSTER) apply --kustomize infrastructure/security/policy-controller
+	kubectl --context $(CLUSTER) rollout status deployment/policy-controller-webhook --namespace=cosign-system --timeout=300s
+	kubectl --context $(CLUSTER) wait --for=condition=Established --timeout=60s crd/clusterimagepolicies.policy.sigstore.dev
+	kubectl --context $(CLUSTER) apply --kustomize infrastructure/security/policy-controller/policies
 	uv run python -m scripts.setup.apply_settings
 	uv run python -m scripts.setup.provision_pki
 	kubectl --context $(CLUSTER) apply --kustomize infrastructure/gateway/etcd
@@ -352,6 +369,9 @@ readme-screens: ## Capture the README's console screens in a real browser, and c
 
 pentest: ## Attack the edge and the services as an outsider and an operator: forged tokens, injection, hidden paths (M14.1)
 	uv run python -m scripts.checks.edge.pentest
+
+signing-check: ## Prove only images signed by make images run in the windops namespaces (M14.2)
+	uv run python -m scripts.checks.edge.signing
 
 bff-check: ## Prove Web BFF on the cluster, with a real login through the gateway
 	uv run python -m scripts.checks.edge.web_bff

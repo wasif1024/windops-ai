@@ -20,13 +20,14 @@ from scripts.setup.gateway_routes import (
     port_forward,
     validate_route,
 )
+from scripts.setup.publish_images import publish, reference
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 SYSTEM = "windops-system"
 APPLICATION = "windops-application"
 DIRECTORY = "gateway-probe-service"
 WORKLOAD = "windops-gateway-probe"
-IMAGE = f"{WORKLOAD}:local"
+IMAGE = reference(WORKLOAD)
 HOST = f"{WORKLOAD}.{APPLICATION}.svc.cluster.local"
 ROUTE_ID = "gateway-check"
 ROUTE = {
@@ -189,6 +190,7 @@ def check_gateway(root: Path, key: str) -> None:
         "docker", "build", "-q", "-f", f"services/{DIRECTORY}/Dockerfile", "-t", IMAGE, ".",
         cwd=root, env=env,
     )  # fmt: skip
+    publish([WORKLOAD], roll=False)
     kubectl("apply", "--kustomize", f"{root}/services/{DIRECTORY}/deploy")
     gateway = "deployment/windops-gateway"
     try:

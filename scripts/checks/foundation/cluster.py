@@ -15,13 +15,14 @@ import time
 from pathlib import Path
 
 from scripts.lib.settings import KUBE_CONTEXT
+from scripts.setup.publish_images import publish, reference
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 CONTEXT = KUBE_CONTEXT
 DIRECTORY = "cluster-probe-service"
 WORKLOAD = "windops-cluster-probe"
 NAMESPACE = "windops-application"
-IMAGE = f"{WORKLOAD}:local"
+IMAGE = reference(WORKLOAD)
 CLIENT_IMAGE = "busybox:1.37.0"
 IGNORED = shutil.ignore_patterns(
     ".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "assets"
@@ -204,6 +205,7 @@ def check_deployment(root: Path) -> None:
         "docker", "build", "-q", "-f", f"services/{DIRECTORY}/Dockerfile", "-t", IMAGE, ".",
         cwd=root, env=env,
     )  # fmt: skip
+    publish([WORKLOAD], roll=False)
     # Deploy only the throwaway service, because other services' images may not be built.
     services = root / "infrastructure" / "kubernetes" / "base" / "services" / "kustomization.yaml"
     services.write_text(

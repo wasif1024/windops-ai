@@ -52,5 +52,5 @@ make alarm-check   # on the cluster: a device's alarm, through the gateway, to a
 ## Build the image
 
 ```bash
-docker build -f services/alarm-service/Dockerfile -t windops-alarm:local .
+docker build -f services/alarm-service/Dockerfile -t localhost:5000/windops-alarm:local .
 ```

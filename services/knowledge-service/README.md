@@ -127,5 +127,5 @@ make retrieval-check   # on the cluster: real searches, tenants, scoped permissi
 ## Build the image
 
 ```bash
-docker build -f services/knowledge-service/Dockerfile -t windops-knowledge:local .
+docker build -f services/knowledge-service/Dockerfile -t localhost:5000/windops-knowledge:local .
 ```

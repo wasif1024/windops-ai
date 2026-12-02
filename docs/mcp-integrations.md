@@ -143,7 +143,7 @@ external content gets no write tools (MCP-006, M8.6).
 | `make postgres-provision` | Grants that login `pg_monitor` |
 | `make identity-seed` | Creates each tool's scope in Keycloak |
 | `make config` | Gives `windops-mcp` the shared settings, including the Knowledge and External Intelligence addresses |
-| `make images` | Builds `windops-mcp-<server>:local` for each server |
+| `make images` | Builds `localhost:5000/windops-mcp-<server>:local` for each server, and signs it (ADR 0054) |
 | `make services` | Deploys them |
 
 Redis and NATS read their logins at start. After new logins are added, restart them:
