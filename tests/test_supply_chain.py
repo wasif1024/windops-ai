@@ -118,14 +118,13 @@ def normalized(image: str) -> str:
     if "@" in image:
         name, digest = image.split("@")
         image = f"{name.rsplit(':', 1)[0] if ':' in name.split('/')[-1] else name}@{digest}"
-    first = image.split("/")[0]
-    if "." not in first and ":" not in first and first != "localhost":
-        image = f"index.docker.io/{image if '/' in image else 'library/' + image}"
-    return (
-        image.replace("docker.io/", "index.docker.io/", 1)
-        if image.startswith("docker.io/")
-        else image
-    )
+    host, _, rest = image.partition("/")
+    if not rest or ("." not in host and ":" not in host and host != "localhost"):
+        # No registry named: Docker Hub, with official images under library/.
+        host, rest = "index.docker.io", image if rest else f"library/{image}"
+    if host == "docker.io":
+        host = "index.docker.io"
+    return f"{host}/{rest}"
 
 
 def policies() -> dict[str, dict[str, Any]]:
@@ -287,15 +286,17 @@ def test_images_are_signed_with_the_local_key_and_no_public_log() -> None:
 
 
 def test_the_key_pair_is_never_committed() -> None:
+    """Each file matches the ignore rule for local secrets, read from .gitignore so this holds in
+    a copy of the repository without git, as the scaffold check runs."""
+    rules = (ROOT / ".gitignore").read_text().splitlines()
+    assert "infrastructure/**/secrets.local.*" in rules
     for path in (
         publish_images.PRIVATE_KEY,
         publish_images.PUBLIC_KEY,
         publish_images.PASSWORD_FILE,
     ):
-        ignored = subprocess.run(
-            ["git", "check-ignore", "--quiet", str(path)], cwd=ROOT, check=False
-        )
-        assert ignored.returncode == 0, path
+        assert path.is_relative_to(ROOT / "infrastructure"), path
+        assert path.name.startswith("secrets.local."), path
 
 
 def test_the_digest_comes_from_our_registry() -> None:
