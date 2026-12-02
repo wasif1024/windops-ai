@@ -7,3 +7,4 @@ resources:
   - ../../../data/redis
   - ../../../data/qdrant
   - ../../../data/nats
+  - ../../../data/backup

@@ -61,7 +61,7 @@ agents. Residual risks and anything found are in the [findings register](finding
 | **Tampering or disclosure** in transit | TLS on PostgreSQL, Redis, NATS and Qdrant | `make data-tls-check` |
 | **One service reading another's data** | A database and login per service; Redis and NATS scoped by prefix and account | `make postgres-check`, `make nats-check` |
 | **A stolen password** | Network policy admits only the workloads with that store's Secret (ADR 0047) | `make cluster-check` |
-| **Loss** | Backups and restores | M14.3 |
+| **Loss** | Nightly backups of every database and collection, copied off the node by `make backup`, each checked against its checksums before a restore (ADR 0055) | `make backup-check` |
 
 ### 5. Agents, MCP servers and tools (OWASP LLM Top 10, 2025)
 

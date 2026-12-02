@@ -39,8 +39,9 @@ curl -sS -X POST -H "api-key: $QDRANT_API_KEY" -F snapshot=@documents.snapshot \
   "http://127.0.0.1:6333/collections/documents/snapshots/upload?priority=snapshot"
 ```
 
-`make qdrant-check` runs these calls against a test collection. Scheduled backups arrive in M14.3
-(DAT-003).
+`make qdrant-check` runs these calls against a test collection. Every collection is also backed up
+nightly, and `make backup` and `make restore` back up and restore them all: see
+[Backup and restore](../../../docs/backup-and-restore.md) (DAT-003).
 
 ## Reset
 

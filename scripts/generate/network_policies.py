@@ -132,6 +132,12 @@ DECLARED: dict[str, tuple[tuple[Peer, str], ...]] = {
             "sends logs, its host and port apart",
         ),
     ),
+    "windops-backup": (
+        (
+            Peer(POSTGRES, "windops-data", 5432),
+            "backs up and restores every database, its host and port apart (ADR 0055)",
+        ),
+    ),
 }
 
 # Scraped at a port its pod does not announce, as its own job (prometheus.yml).
@@ -174,8 +180,20 @@ def resources(listing: Path) -> list[Path]:
     return [(listing / entry).resolve() for entry in kustomization["resources"]]
 
 
+# The kinds whose pods are workloads. A CronJob's pods are its Jobs', such as the backups.
+WORKLOAD_KINDS = ("Deployment", "StatefulSet", "DaemonSet", "CronJob")
+
+
+def pod_template(document: dict[str, Any]) -> dict[str, Any]:
+    spec = document["spec"]
+    if document["kind"] == "CronJob":
+        spec = spec["jobTemplate"]["spec"]
+    template: dict[str, Any] = spec["template"]
+    return template
+
+
 def pod_spec(document: dict[str, Any]) -> dict[str, Any]:
-    spec: dict[str, Any] = document["spec"]["template"]["spec"]
+    spec: dict[str, Any] = pod_template(document)["spec"]
     return spec
 
 
@@ -201,9 +219,9 @@ def workloads_of(documents: list[dict[str, Any]], source: Path | None) -> list[W
     }
     found = []
     for document in documents:
-        if document["kind"] not in ("Deployment", "StatefulSet", "DaemonSet"):
+        if document["kind"] not in WORKLOAD_KINDS:
             continue
-        spec, template = pod_spec(document), document["spec"]["template"]["metadata"]
+        spec, template = pod_spec(document), pod_template(document)["metadata"]
         namespace = document["metadata"]["namespace"]
         containers = spec["containers"]
         annotation = (template.get("annotations") or {}).get("prometheus.io/port")

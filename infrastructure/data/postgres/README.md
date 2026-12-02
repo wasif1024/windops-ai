@@ -36,8 +36,9 @@ kubectl --context windops --namespace windops-data exec --stdin windops-postgres
   pg_restore --username=windops_admin --dbname=windops_audit --clean --if-exists < windops_audit.dump
 ```
 
-`make postgres-check` runs both commands against a test table. Scheduled backups arrive in M14.3
-(DAT-003).
+`make postgres-check` runs both commands against a test table. Every database is also backed up
+nightly, and `make backup` and `make restore` back up and restore them all: see
+[Backup and restore](../../../docs/backup-and-restore.md) (DAT-003).
 
 ## Reset
 
