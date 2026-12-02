@@ -29,3 +29,6 @@ coverage/
 
 # Azure deployment outputs (scripts/setup/azure_deploy.py)
 .azure/
+
+# Backups copied off the cluster by make backup (ADR 0055). They hold every tenant's data.
+/backups/

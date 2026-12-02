@@ -1,0 +1,130 @@
+# Nightly backups of every service's database and every Qdrant collection (DAT-003, ADR 0055).
+# `make backup` runs one now and copies it off the node; `make restore` restores one;
+# `make backup-check` proves both. See docs/backup-and-restore.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: windops-backups
+  labels:
+    app.kubernetes.io/name: windops-backup
+    app.kubernetes.io/part-of: windops
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: windops-backup
+  labels:
+    app.kubernetes.io/name: windops-backup
+    app.kubernetes.io/part-of: windops
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  # One at a time; a run missed while the cluster was stopped starts within the hour, or waits.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: windops-backup
+        app.kubernetes.io/part-of: windops
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: windops-backup
+            app.kubernetes.io/part-of: windops
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: localhost:5000/windops-backup:local
+              imagePullPolicy: IfNotPresent
+              command: [windops-backup]
+              env:
+                - name: PGHOST
+                  value: windops-postgres.windops-data.svc.cluster.local
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: windops_admin
+                # Checks the server's certificate and name, as every client does.
+                - name: PGSSLMODE
+                  value: verify-full
+                - name: PGSSLROOTCERT
+                  value: /var/run/windops/tls/ca.crt
+                - name: QDRANT_URL
+                  value: https://windops-qdrant.windops-data.svc.cluster.local:6333
+                # Three nights locally; Telemetry's database makes each backup large.
+                - name: BACKUP_KEEP
+                  value: "3"
+                - name: HOME
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 64Mi
+                limits:
+                  cpu: 1000m
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                - name: postgres
+                  mountPath: /var/run/windops/postgres
+                  readOnly: true
+                - name: qdrant
+                  mountPath: /var/run/windops/qdrant
+                  readOnly: true
+                - name: ca
+                  mountPath: /var/run/windops/tls
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: windops-backups
+            - name: postgres
+              secret:
+                secretName: windops-postgres-admin
+                items:
+                  - key: password
+                    path: password
+            - name: qdrant
+              secret:
+                secretName: windops-qdrant-api-key
+                items:
+                  - key: api-key
+                    path: api-key
+            # Only the internal CA, to check the servers: never PostgreSQL's own key.
+            - name: ca
+              secret:
+                secretName: windops-postgres-tls
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+            - name: tmp
+              emptyDir: {}
