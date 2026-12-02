@@ -57,19 +57,16 @@ scrape_configs:
         regex: ([^:]+)(?::\d+)?
         replacement: $1:8080
         target_label: __address__
-  # Container CPU and memory, read from each node through the API server.
+  # Container CPU and memory, read from each node's kubelet, which needs only nodes/metrics. Read
+  # through the API server's node proxy, it needed nodes/proxy, which can reach far more of the
+  # kubelet than metrics (M14.1). Minikube's kubelet serves a certificate it signed itself, so it is
+  # not verified; the service account's token still authenticates the scrape.
   - job_name: cadvisor
     scheme: https
+    metrics_path: /metrics/cadvisor
     authorization:
       credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
     tls_config:
-      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      insecure_skip_verify: true
     kubernetes_sd_configs:
       - role: node
-    relabel_configs:
-      - target_label: __address__
-        replacement: kubernetes.default.svc:443
-      - source_labels: [__meta_kubernetes_node_name]
-        regex: (.+)
-        target_label: __metrics_path__
-        replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor

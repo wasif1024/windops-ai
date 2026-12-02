@@ -12,6 +12,8 @@ data:
         - ip: 127.0.0.1
           port: 9080
       enable_ipv6: false
+      # No "Server: APISIX/<version>" on answers: a version tells an attacker what to try (M14.1).
+      enable_server_tokens: false
       enable_control: true
       control:
         ip: 127.0.0.1
@@ -36,6 +38,8 @@ data:
       - cors
       - limit-count
       - openid-connect
+      # The security headers on every answer (scripts/setup/gateway_routes.py).
+      - response-rewrite
     stream_plugins: []
     plugin_attr:
       prometheus:
