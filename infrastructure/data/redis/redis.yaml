@@ -106,15 +106,20 @@ spec:
               command: &ping [sh, -c, "redis-cli --tls --cacert /var/run/windops/tls/ca.crt --user windops_admin --no-auth-warning ping | grep -q PONG"]
             periodSeconds: 2
             failureThreshold: 90
+          # As for PostgreSQL: a TCP connection from outside for liveness, so a busy store is never
+          # killed for answering a ping slowly (M13.8, ADR 0051).
           readinessProbe:
             exec:
               command: *ping
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
           livenessProbe:
-            exec:
-              command: *ping
+            tcpSocket:
+              port: redis
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 6
           # Measured figures (M13.6, docs/capacity).
           resources:
             requests:

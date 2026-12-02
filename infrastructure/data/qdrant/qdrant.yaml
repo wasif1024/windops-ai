@@ -111,6 +111,8 @@ spec:
               port: http
               scheme: HTTPS
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /livez
@@ -118,6 +120,7 @@ spec:
               scheme: HTTPS
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 6
           # Measured figures (M13.6, docs/capacity).
           resources:
             requests:

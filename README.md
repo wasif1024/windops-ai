@@ -10,7 +10,7 @@ that matter, and authorized people approve every high-impact action, for each te
 The platform is advisory only: it never issues turbine commands. It is a portfolio-grade reference system, built
 to production standards and run on synthetic data from a seeded, physics-based turbine simulator.
 
-**Status:** Phases 1 to 12 and 4A are complete, each closed by an exit gate proven on a real cluster. The platform
+**Status:** Phases 1 to 13 and 4A are complete, each closed by an exit gate proven on a real cluster. The platform
 is **deployed and proven on Azure Kubernetes Service** by its Azure DevOps pipeline, and runs the same way on a
 laptop ([evidence](docs/phases/phase-04a-exit-gate.md)).
 
@@ -42,6 +42,11 @@ laptop ([evidence](docs/phases/phase-04a-exit-gate.md)).
   0 approval bypasses. A daily suite tests the live weather and research providers, and a Responsible AI dashboard
   shows escalations, denials, overrides and unsupported claims. The gates that judge the model itself wait for one
   paid run at the end ([Phase 12](docs/phases/phase-12-exit-gate.md)).
+- **Holds up under load:** every dependency has a breaker and a bulkhead, and every SRS 7.7 fault is injected and
+  checked. Each namespace denies all traffic by default, and each tenant can turn off each path its data leaves by.
+  Calls spread across replicas, stateless services autoscale, and load tests measure ingestion, investigations and
+  every rate limit. Every workload is sized from measurement, and every alert reaches its owner
+  ([Phase 13](docs/phases/phase-13-exit-gate.md)).
 
 <table>
   <tr>
@@ -255,6 +260,7 @@ only read access unless it needs more.
 | 10. Approval and closure | Done, [exit gate](docs/phases/phase-10-exit-gate.md): a fault to verification, with 0 approval bypasses |
 | 11. Frontend completion | Done, [exit gate](docs/phases/phase-11-exit-gate.md): every screen, as each of 8 roles, on a desktop and a phone |
 | 12. Full evaluation | Done, [exit gate](docs/phases/phase-12-exit-gate.md): 54 held-out scenarios rehearsed, the paid model-judged gates after all phases |
+| 13. Resilience and scale | Done, [exit gate](docs/phases/phase-13-exit-gate.md): every breaker test passes, services scale independently, and capacity is measured |
 
 | Running today | |
 | --- | --- |

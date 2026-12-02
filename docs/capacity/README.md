@@ -20,10 +20,14 @@ on 30 November 2026, on one Minikube node of 6 CPUs and 10 GB, on a 16 GB Apple 
 | Every workload's requests | 1.47 CPUs | 6.6 GiB |
 | Every workload's limits | 39.8 CPUs | 13.4 GiB |
 
-- **The local profile stays at 6 CPUs and 10 GB.** Every workload runs, with its requests at a quarter of the CPU
-  and two thirds of the memory. Run one long check at a time: the load tests reached 5.3 CPUs.
-- **The recommended full size is 8 CPUs and 16 GB,** in place of 24 GB. That leaves room for image builds and the
-  load tests beside the running platform. Nothing measured needs more.
+- **The local profile stays at 6 CPUs and 10 GB, but memory is its limit, not CPU.** Every workload runs, with its
+  requests at a quarter of the CPU and two thirds of the memory. But the working set is about 8 GiB of the node's
+  11, with page cache besides, and the 1 GiB of swap fills at steady state, even just after the node restarts.
+  Once it is full, anything that adds memory at once, such as restarting the data stores while every service
+  reconnects, makes the node swap until it stalls. The Phase 13 gate found this (M13.8). Run one long check at a
+  time, and restart the data tier with the services paused.
+- **The recommended full size is 8 CPUs and 16 GB,** in place of 24 GB. The extra memory is the part that matters:
+  it holds the working set without swapping, with room for image builds and the load tests beside the platform.
 - **Limits add up to more than the node,** as they should. A limit caps one workload's burst, such as its start;
   only requests are reserved.
 

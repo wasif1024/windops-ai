@@ -120,22 +120,30 @@ spec:
               command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
             periodSeconds: 2
             failureThreshold: 90
+          # A busy database is slow, not dead. Readiness gives it 30 seconds before every service
+          # loses it; liveness is a TCP connection from outside, which costs PostgreSQL nothing and
+          # still finds a server that has stopped. A pg_isready inside, under the same CPU limit,
+          # timed out under load and had it killed 15 times in 11 hours (M13.8, ADR 0051).
           readinessProbe:
             exec:
               command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
           livenessProbe:
-            exec:
-              command: [pg_isready, --username=windops_admin, --dbname=postgres, --host=127.0.0.1]
+            tcpSocket:
+              port: postgres
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 6
           # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
               cpu: 190m
               memory: 560Mi
             limits:
-              cpu: 1000m
+              # Every service's one database: room for a load test's writes and its own work.
+              cpu: 2000m
               memory: 768Mi
           securityContext:
             allowPrivilegeEscalation: false
