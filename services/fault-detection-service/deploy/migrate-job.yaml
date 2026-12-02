@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: windops-fault-detection:local
+          image: localhost:5000/windops-fault-detection:local
           imagePullPolicy: IfNotPresent
           command: [python, -m, windops_migrations, upgrade, windops_fault_detection]
           env:

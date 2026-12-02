@@ -427,6 +427,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [0051](docs/adr/0051-sizes-from-measurement-and-starts-that-finish.md) | Every workload sized from measurement, and starts given time to finish, which ended the restart storms |
 | [0052](docs/adr/0052-alerts-routed-by-owner-and-severity.md) | Every SRS 10.3 alert, routed by owner and severity |
 | [0053](docs/adr/0053-security-review-and-findings-register.md) | A threat model, a findings register, and an internal penetration test |
+| [0054](docs/adr/0054-signed-images-checked-at-admission.md) | Signed images, checked at admission, from the cluster's own registry |
 
 ## Repository layout
 

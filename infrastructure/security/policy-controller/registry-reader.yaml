@@ -1,0 +1,23 @@
+# Inside the webhook's pod, localhost:5000 reads the cluster's registry: only reads, and only the
+# registry API.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: registry-reader
+  namespace: cosign-system
+data:
+  default.conf: |
+    server {
+        listen 127.0.0.1:5000;
+        server_tokens off;
+        location /v2/ {
+            limit_except GET {
+                deny all;
+            }
+            proxy_pass http://registry.windops-registry.svc.cluster.local:5000;
+            proxy_set_header Host $http_host;
+        }
+        location / {
+            return 404;
+        }
+    }

@@ -51,5 +51,5 @@ make research-check   # on the cluster: real Tavily searches, redaction, flags, 
 ## Build the image
 
 ```bash
-docker build -f services/external-intelligence-service/Dockerfile -t windops-external-intelligence:local .
+docker build -f services/external-intelligence-service/Dockerfile -t localhost:5000/windops-external-intelligence:local .
 ```

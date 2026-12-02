@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: windops-telemetry:local
+          image: localhost:5000/windops-telemetry:local
           imagePullPolicy: IfNotPresent
           command: [python, -m, windops_migrations, upgrade, windops_telemetry]
           env:

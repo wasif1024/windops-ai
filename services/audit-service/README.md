@@ -58,7 +58,7 @@ uv run pytest services/audit-service/tests
 ## Build the image
 
 ```bash
-docker build -f services/audit-service/Dockerfile -t windops-audit:local .
+docker build -f services/audit-service/Dockerfile -t localhost:5000/windops-audit:local .
 ```
 
 ## Check it on the cluster

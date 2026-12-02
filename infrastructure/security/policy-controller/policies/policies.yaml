@@ -1,0 +1,34 @@
+# Which images may run in a namespace labelled policy.sigstore.dev/include=true. An image no policy
+# matches is refused (no-match-policy: deny).
+
+# Ours: signed by `make images` with the local key, whose public half `make secrets` puts in
+# cosign-system. No transparency log, as the key never leaves the workstation.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: windops-signed
+spec:
+  images:
+    - glob: "localhost:5000/**"
+  authorities:
+    - name: windops-key
+      key:
+        secretRef:
+          name: windops-image-signing
+        hashAlgorithm: sha256
+      signatureFormat: legacy
+---
+# The two third-party images in windops-system, which we cannot sign: each by its exact digest, as
+# its manifest pins it, so no other image or version passes. A test keeps the two in step.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: windops-pinned-third-party
+spec:
+  images:
+    - glob: "index.docker.io/apache/apisix@sha256:9a7e45dc943fbf10ec916d1232bae4cda9302ae28a4696cfb83c2da01d261141"
+    - glob: "quay.io/coreos/etcd@sha256:a9c7cc12156f4b26ca41f0b57ba5b76c45037ff6c1e47ea3d68cb7908d48a965"
+  authorities:
+    - name: pinned-by-digest
+      static:
+        action: pass

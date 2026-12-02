@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mcp
-          image: windops-mcp-postgres:local
+          image: localhost:5000/windops-mcp-postgres:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

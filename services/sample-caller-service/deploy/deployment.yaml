@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: sample-caller
-          image: windops-sample-caller:local
+          image: localhost:5000/windops-sample-caller:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

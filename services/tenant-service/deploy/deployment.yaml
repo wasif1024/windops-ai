@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: tenant
-          image: windops-tenant:local
+          image: localhost:5000/windops-tenant:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

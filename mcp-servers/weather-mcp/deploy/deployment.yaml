@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mcp
-          image: windops-mcp-weather:local
+          image: localhost:5000/windops-mcp-weather:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

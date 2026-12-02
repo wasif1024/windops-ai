@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: simulator
-          image: windops-simulator:local
+          image: localhost:5000/windops-simulator:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

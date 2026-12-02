@@ -94,7 +94,7 @@ def test_the_job_fails_visibly_and_does_not_retry(service: Path) -> None:
 def test_the_job_runs_the_services_own_migrations(service: Path) -> None:
     container = job(service)["spec"]["template"]["spec"]["containers"][0]
     values = template_values("telemetry-service")
-    assert container["image"] == f"{values['workload']}:local"
+    assert container["image"] == f"localhost:5000/{values['workload']}:local"
     assert container["command"] == [
         "python",
         "-m",

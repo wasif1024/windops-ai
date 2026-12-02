@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: {{short}}
-          image: {{workload}}:local
+          image: localhost:5000/{{workload}}:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

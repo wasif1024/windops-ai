@@ -1,5 +1,5 @@
 # Build from the repository root, because services share the uv workspace:
-#   docker build -f services/agent-runtime-service/Dockerfile -t windops-agent-runtime:local .
+#   docker build -f services/agent-runtime-service/Dockerfile -t localhost:5000/windops-agent-runtime:local .
 FROM python:3.13-slim-bookworm@sha256:413041be39649714885528a06586416279db85744b6dcdf290af0ae557d782f6 AS build
 RUN pip install --no-cache-dir uv==0.12.18
 WORKDIR /app

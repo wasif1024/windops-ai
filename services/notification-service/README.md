@@ -52,7 +52,7 @@ uv run pytest services/notification-service/tests
 ## Build the image
 
 ```bash
-docker build -f services/notification-service/Dockerfile -t windops-notification:local .
+docker build -f services/notification-service/Dockerfile -t localhost:5000/windops-notification:local .
 ```
 
 ## What the scaffold provides

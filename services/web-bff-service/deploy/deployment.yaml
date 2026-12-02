@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web-bff
-          image: windops-web-bff:local
+          image: localhost:5000/windops-web-bff:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

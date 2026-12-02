@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: authorization
-          image: windops-authorization:local
+          image: localhost:5000/windops-authorization:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

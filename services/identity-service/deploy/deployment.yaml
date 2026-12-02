@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: identity
-          image: windops-identity:local
+          image: localhost:5000/windops-identity:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

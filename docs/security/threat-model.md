@@ -96,4 +96,4 @@ agents. Residual risks and anything found are in the [findings register](finding
 | **A container escaping or escalating** | Non-root, read-only root filesystems, all capabilities dropped, seccomp, Pod Security `restricted` where workloads are ours | `make cluster-check`, Trivy (this review) |
 | **Workloads reading the Kubernetes API** | No service mounts a token; only Prometheus, kube-state-metrics and fluent-bit may, read-only, and Prometheus reads node metrics, never the node proxy | Trivy (this review), `tests/test_observability_stack.py` |
 | **A poisoned dependency** | Locked dependencies, `pip-audit` and `npm audit` on every pull request, CodeQL, secret scanning | CI |
-| **A tampered image** | Images built from pinned bases and scanned | M14.2 signs them |
+| **A tampered image** | Images built from pinned bases and scanned, then signed by `make images`; the policy controller admits only signed images, or the gateway's two pinned third-party ones, in the windops namespaces (ADR 0054) | `make signing-check`, `tests/test_supply_chain.py` |

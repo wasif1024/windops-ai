@@ -32,12 +32,14 @@ from scripts.setup.nats_access import SECRETS_FILE as NATS_SECRETS
 from scripts.setup.provision_postgres import ADMIN_KEY, CONTEXT, POD, database_name, read_passwords
 from scripts.setup.provision_postgres import ADMIN_USER as POSTGRES_ADMIN
 from scripts.setup.provision_postgres import NAMESPACE as DATA
+from scripts.setup.publish_images import publish, reference
 from scripts.setup.run_migrations import job_manifests, run_job
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 APPLICATION = "windops-application"
 DEPLOYMENT = "deployment/windops-audit"
-IMAGE = "windops-audit:local"
+WORKLOAD = "windops-audit"
+IMAGE = reference(WORKLOAD)
 AUDIT_HOST = "windops-audit.windops-application.svc.cluster.local"
 DATABASE = database_name("audit")
 RUN = uuid.uuid4().hex[:8]
@@ -120,6 +122,8 @@ def deploy() -> None:
     )  # fmt: skip
     if build.returncode != 0:
         raise RuntimeError(f"The image did not build:\n{build.stderr[-2000:]}")
+    # Signed, and the running Audit Service moved to it, as only signed images run (ADR 0054).
+    publish([WORKLOAD])
     audit_job = next(path for path in job_manifests() if path.parts[-3] == "audit-service")
     run_job(audit_job.read_text())
     check(

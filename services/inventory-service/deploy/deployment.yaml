@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: inventory
-          image: windops-inventory:local
+          image: localhost:5000/windops-inventory:local
           imagePullPolicy: IfNotPresent
           ports:
             - name: grpc

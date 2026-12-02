@@ -1,0 +1,5 @@
+# Applied after the controller is ready, as its webhook checks each policy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - policies.yaml

@@ -11,7 +11,7 @@ uv run pytest services/sample-responder-service/tests
 ## Build the image
 
 ```bash
-docker build -f services/sample-responder-service/Dockerfile -t windops-sample-responder:local .
+docker build -f services/sample-responder-service/Dockerfile -t localhost:5000/windops-sample-responder:local .
 ```
 
 ## What the scaffold provides

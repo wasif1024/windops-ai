@@ -8,10 +8,10 @@ The system runs on Kubernetes, with Minikube as the local target. Set up the loc
 SRS 11.4 defines this order:
 
 ```bash
-make cluster          # start the cluster
-make images           # build service images into the cluster
-make secrets          # create namespaces and local secrets
-make infra            # create network policies, cert-manager, etcd, data stores, Keycloak and observability
+make cluster          # start the cluster and its image registry
+make images           # build every image, then push and sign it in the cluster's registry
+make secrets          # create namespaces and local secrets, with the signing key's public half
+make infra            # create network policies, signature checks, cert-manager, etcd, data stores, Keycloak and observability
 make identity-seed    # create the Keycloak realm, tenants and demo users
 make migrate          # run each service's migration Job
 make services         # deploy the gateway and services
@@ -20,7 +20,8 @@ make gateway-routes   # apply the gateway's routes
 
 `make seed-demo` and `make smoke-test` arrive with their
 modules. Each namespace denies all traffic by default, and each workload may make only the calls
-its code makes (ADR 0047). After a service starts calling another, run `make network-policies`,
+its code makes (ADR 0047). Only images `make images` signed may run in the windops namespaces, and it rolls
+out each workload whose image changed, so a rebuild needs no restart (ADR 0054). After a service starts calling another, run `make network-policies`,
 which regenerates the policies, and a test fails until you do. `make help` lists what each one does, and which module delivers it.
 
 ## Check it
@@ -28,6 +29,7 @@ which regenerates the policies, and a test fails until you do. `make help` lists
 | Command | What it proves |
 | --- | --- |
 | `make scaffold-check` | The service template builds, runs and shuts down cleanly |
+| `make signing-check` | Only signed images start in the windops namespaces; unsigned, wrongly signed, replaced and outside ones are refused |
 | `make cluster-check` | Manifests, Pod Security, default-deny with a Cilium allow, and graceful shutdown work on the cluster |
 | `make gateway-check` | The gateway routes, skips unhealthy backends, and keeps routes through restarts |
 | `make observability-check` | One call appears in logs, traces and metrics, and dashboards work |

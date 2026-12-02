@@ -177,7 +177,7 @@ spec:
         seccompProfile: {{type: RuntimeDefault}}
       containers:
         - name: load
-          image: windops-simulator:local
+          image: localhost:5000/windops-simulator:local
           imagePullPolicy: IfNotPresent
           command: ["python", "-I", "/load/ingest_runner.py", "--steps", "{steps}",
                     "--seconds", "{seconds}", "--threads", "32", "--batch", "{batch}"]

@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: windops-keycloak:local
+          image: localhost:5000/windops-keycloak:local
           imagePullPolicy: IfNotPresent
           # Settings for every workload, from .env through make config.
           envFrom:

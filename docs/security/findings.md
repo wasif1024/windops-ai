@@ -8,7 +8,7 @@ its reason and what would change it) or **open**.
 
 | Critical | High | Medium | Low | Open |
 | --- | --- | --- | --- | --- |
-| 0 | 1, resolved | 3: 1 resolved, 2 accepted | 6: 4 resolved, 2 accepted | 1, the independent test |
+| 0 | 1, resolved | 3: 1 resolved, 2 accepted | 6: 5 resolved, 1 accepted | 1, the independent test |
 
 ## Findings
 
@@ -23,7 +23,7 @@ its reason and what would change it) or **open**.
 | F-07 | Low | The LangSmith Sandbox's data plane is allowed by DNS pattern, `*.langchain.com`, as its address is only known at run time | **Accepted** until the next live sandbox run confirms the host, in the paid session after the last phase (ADR 0047) |
 | F-08 | Medium | fluent-bit runs as root, with host paths and `DAC_READ_SEARCH`, to read every container's log files (Trivy KSV-0012, 0022, 0023, 0118) | **Accepted.** It is how a node log collector works. It is read-only on the host paths, drops every other capability, and reaches only Loki. On AKS, Azure Monitor's agent replaces it |
 | F-09 | Low | The gateway's root filesystem is writable, as APISIX writes its nginx configuration at start (Trivy KSV-0014) | **Accepted.** It runs as non-root, drops every capability, and its admin API listens only inside the pod |
-| F-10 | Low | Images come from registries no admission policy restricts (Trivy KSV-0125) | **Resolved in part:** every base image is pinned by digest. M14.2 signs our images and checks signatures |
+| F-10 | Low | Images come from registries no admission policy restricts (Trivy KSV-0125) | **Resolved.** Every base and third-party image is pinned by digest. Our images come only from the cluster's registry, signed; the policy controller refuses anything else in the windops namespaces (ADR 0054). `make signing-check` proves it |
 | F-11 | — | The independent penetration test NCA AICG-1 calls for has not been done | **Open.** It needs an outside tester: [scope and rules of engagement](penetration-test-scope.md). M14.1b |
 
 ## Reviewed and not findings

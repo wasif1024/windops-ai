@@ -1,0 +1,54 @@
+# Our changes to the chart's webhook:
+# - A sidecar answers localhost:5000 inside the pod, read-only, from the cluster's registry, so the
+#   controller reads images by the same name the node's Docker pushes and pulls them by.
+# - The restricted Pod Security profile, as every workload of ours.
+# - A single replica's spread rule is noise, and 300 s of draining is longer than local restarts allow.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: policy-controller-webhook
+  namespace: cosign-system
+spec:
+  template:
+    spec:
+      affinity: null
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: policy-controller-webhook
+          securityContext:
+            runAsGroup: 1000
+        - name: registry-reader
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+          ports:
+            - name: registry
+              containerPort: 5000
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 101
+            runAsGroup: 101
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: registry-reader
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: registry-reader-tmp
+              mountPath: /tmp
+      volumes:
+        - name: registry-reader
+          configMap:
+            name: registry-reader
+        - name: registry-reader-tmp
+          emptyDir: {}

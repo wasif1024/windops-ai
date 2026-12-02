@@ -1,11 +1,14 @@
 # SRS section 11.2. Pod Security "restricted" is enforced where workloads are ours alone.
 # Third-party workloads in the other namespaces get warnings until they are checked.
+# Pods in the three namespaces labelled policy.sigstore.dev/include run only signed images (SRS 9.5).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: windops-system
   labels:
     app.kubernetes.io/part-of: windops
+    # Only images signed by `make images` may run here (ADR 0054).
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/audit: restricted
 ---
@@ -15,6 +18,8 @@ metadata:
   name: windops-application
   labels:
     app.kubernetes.io/part-of: windops
+    # Only images signed by `make images` may run here (ADR 0054).
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/audit: restricted
@@ -25,6 +30,8 @@ metadata:
   name: windops-mcp
   labels:
     app.kubernetes.io/part-of: windops
+    # Only images signed by `make images` may run here (ADR 0054).
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/audit: restricted

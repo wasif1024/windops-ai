@@ -38,7 +38,7 @@ make evaluation-check   # on the cluster: access, datasets, jobs, leases, outcom
 ## Build the image
 
 ```bash
-docker build -f services/evaluation-service/Dockerfile -t windops-evaluation:local .
+docker build -f services/evaluation-service/Dockerfile -t localhost:5000/windops-evaluation:local .
 ```
 
 ## Layout
