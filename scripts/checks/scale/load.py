@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from scripts.checks.gates.phase_10 import CALM_LOAD
 from scripts.lib.settings import KUBE_CONTEXT
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -518,8 +519,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", choices=["all", *SCENARIOS], default="all")
     chosen = parser.parse_args().scenario
-    if (load := node_load()) > 20:
-        print(f"The node's load is {load}: let it settle below 20 first", file=sys.stderr)
+    # The same calm the gates wait for (scripts/checks/gates/phase_10.py).
+    if (load := node_load()) > CALM_LOAD:
+        print(f"The node's load is {load}: let it settle below {CALM_LOAD:g} first",
+              file=sys.stderr)  # fmt: skip
         return 1
     try:
         for name, scenario in SCENARIOS.items():

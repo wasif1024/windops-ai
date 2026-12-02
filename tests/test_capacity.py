@@ -119,3 +119,17 @@ def test_every_workload_was_measured_or_is_new_with_the_templates_sizes() -> Non
         assert {k: {n: str(v) for n, v in resources[k].items()} for k in resources} == template, (
             name
         )
+
+
+DATA_STORES = ("windops-postgres", "windops-redis", "windops-nats", "windops-qdrant")
+
+
+@pytest.mark.parametrize("name", DATA_STORES)
+def test_a_busy_data_store_is_never_killed_for_answering_slowly(name: str) -> None:
+    """Every service shares these. An exec probe inside the store shares its CPU limit, and
+    timed out under load: PostgreSQL was killed 15 times in 11 hours (ADR 0051)."""
+    container = WORKLOADS[name]
+    liveness, readiness = container["livenessProbe"], container["readinessProbe"]
+    assert "exec" not in liveness, "checked from outside the store"
+    assert liveness.get("timeoutSeconds", 1) >= 5 and liveness.get("failureThreshold", 3) >= 6
+    assert readiness.get("timeoutSeconds", 1) >= 5 and readiness.get("failureThreshold", 3) >= 3

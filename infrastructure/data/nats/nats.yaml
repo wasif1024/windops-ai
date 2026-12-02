@@ -89,12 +89,15 @@ spec:
               path: /healthz
               port: monitor
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /healthz?js-enabled-only=true
               port: monitor
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 6
           # Measured figures (M13.6, docs/capacity).
           resources:
             requests:
