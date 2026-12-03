@@ -40,7 +40,7 @@ availability by misleading people would work against that, which the evaluation 
 
 **Conditions.**
 - A person reviews every result before any work is decided.
-- The critical-escalation and task-success gates are judged on Claude (M14.7) before a tenant relies on it.
+- The critical-escalation and task-success gates are judged on Claude (M14.7b) before a tenant relies on it.
 - Each tenant decides its egress switches before it starts.
 
 ## AIC-2 Maintenance planning

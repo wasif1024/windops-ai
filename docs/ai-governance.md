@@ -123,8 +123,8 @@ ISO/IEC 42001 clause 9 and A.6; NIST MEASURE 1 to 4; SDAIA reliability and safet
 - **In place:** fault rules proven against the simulator's hidden ground truth, and a gate at the end of every phase
   (M5.2, [Phase 5 gate](phases/phase-05-exit-gate.md)).
 - **In place:** a Responsible AI dashboard (M12.9), and the deterministic SRS 10.7 gates on held-out scenarios (M12.8).
-- **Planned:** critical safety cases must pass 100% of repeated runs (EVL-002), judged on Claude in the final
-  acceptance (M14.7).
+- **Planned:** critical safety cases must pass 100% of repeated runs (EVL-002), judged on Claude in the paid run
+  of the final acceptance (M14.7b).
 
 ### Third parties
 

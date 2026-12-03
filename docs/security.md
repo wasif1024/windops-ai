@@ -59,7 +59,7 @@ flowchart LR
   Key Vault (Phase 15).
 - **Settings** are not secrets. `.env` holds them, and `make config` refuses a setting whose name ends in `_KEY`,
   `_SECRET`, `_PASSWORD` or `_TOKEN`. Security rules such as TLS verification and the CSP are not settings, so no value
-  can turn them off. See [Settings and provider keys](../README.md#settings-and-provider-keys).
+  can turn them off. See [Configuration](configuration.md).
 - **Provider keys** live only in `.env`, which images never receive.
 - **CI** runs CodeQL, a secret scan (gitleaks), a dependency audit and an image scan on every pull request. Findings are
   fixed, never dismissed.
