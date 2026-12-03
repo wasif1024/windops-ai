@@ -298,7 +298,8 @@ scripts/dev/dev.sh --trust-ca  # macOS, once: trust the cluster's local CA in th
 
 It installs the locked Python packages and the frontend's dependencies when they are missing or out of date, starts
 the Minikube cluster, and on the first run deploys every workload and seeds the demo tenants, users and assets.
-Then it serves:
+`make seed-demo` adds the documents and a recorded fault case in each demo tenant, and `make smoke-test` checks the
+whole platform in seconds. Then it serves:
 
 | Address | What it is |
 | --- | --- |

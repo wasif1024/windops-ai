@@ -16,10 +16,19 @@ make identity-seed    # create the Keycloak realm, tenants and demo users
 make migrate          # run each service's migration Job
 make services         # deploy the gateway and services
 make gateway-routes   # apply the gateway's routes
+make seed-demo        # roles, tenants, assets, devices, documents, and a fault case in each demo tenant
+make smoke-test       # health, a real login, gRPC, the demo cases, live data and alerts, in seconds
 ```
 
-`make seed-demo` and `make smoke-test` arrive with their
-modules. Each namespace denies all traffic by default, and each workload may make only the calls
+`make seed-demo` is safe to repeat. Besides the seeds `make dev` runs, it adds the synthetic documents, and in each
+demo tenant a turbine of its own that replays a recorded fault: gearbox oil overheating in `north-sea`, bearing wear in
+`atlas-wind`. The tenant's own default rules find it, the detector opens the case, and its investigation runs,
+rehearsed, until it waits for a person's review. That turbine's device is then revoked, as no live data will come from
+it. It needs `WINDOPS_INVESTIGATION_AGENTS=rehearse`, so it never pays for Claude.
+
+`make smoke-test` changes nothing. Run it after any deployment; it takes seconds.
+
+Each namespace denies all traffic by default, and each workload may make only the calls
 its code makes (ADR 0047). Only images `make images` signed may run in the windops namespaces, and it rolls
 out each workload whose image changed, so a rebuild needs no restart (ADR 0054). After a service starts calling another, run `make network-policies`,
 which regenerates the policies, and a test fails until you do. `make help` lists what each one does, and which module delivers it.
@@ -29,6 +38,7 @@ which regenerates the policies, and a test fails until you do. `make help` lists
 | Command | What it proves |
 | --- | --- |
 | `make scaffold-check` | The service template builds, runs and shuts down cleanly |
+| `make smoke-test` | Every workload ready, each demo operator signs in through the gateway, Web BFF answers over gRPC, each demo case waits for review and stays in its tenant, the fleet's telemetry is fresh, and nothing critical fires |
 | `make runbooks-check` | Every alert links its runbook, and every runbook's read-only Check commands run ([runbooks](runbooks/README.md)) |
 | `make connections-check` | Each PostgreSQL login is held to its share of connections, one at its share is refused alone, and the shares fit ([ADR 0056](adr/0056-a-connection-budget-for-postgresql.md)) |
 | `make backup-check` | Backups are taken nightly, copied off the node, restore identically, refuse damage, and a real restore brings the data back ([backup and restore](backup-and-restore.md)) |

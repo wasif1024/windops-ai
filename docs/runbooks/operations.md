@@ -14,8 +14,7 @@ The commands use the local cluster's context, `windops`. On Azure, the pipeline 
 - `make cluster-delete` removes the cluster and all its data. Take a backup first, with `make backup`, which copies it
   into `backups/` off the node.
 
-**Confirm:** `make firing` shows nothing new once the services are ready, and
-`kubectl --context windops get pods --all-namespaces` shows them `Running`.
+**Confirm:** `make smoke-test` passes, in seconds, and `make firing` shows nothing new.
 
 ## Deploy a release
 
@@ -30,7 +29,8 @@ The commands use the local cluster's context, `windops`. On Azure, the pipeline 
 5. A change to manifests, rather than code, is applied with `make services`, `make infra` or `make gateway-routes`,
    whichever holds it.
 
-**Confirm:** `make firing` shows nothing new, and the release's own check passes, as `docs/deployment.md` lists.
+**Confirm:** `make smoke-test` passes, `make firing` shows nothing new, and the release's own check passes, as
+[deployment](../deployment.md) lists.
 
 ## Roll back a release
 
