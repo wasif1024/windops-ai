@@ -234,7 +234,10 @@ def check_audit(bundle: ClientBundle, key: str, result: Any) -> None:
         audit = Caller(audit_pb2_grpc.AuditServiceStub(channel), key)
         found = False
         for _ in range(30):
-            request = audit_pb2.ListAuditRecordsRequest(page_size=500, action="policy.evaluated")
+            # By the result's ID: a tenant with many evaluations holds more than one page.
+            request = audit_pb2.ListAuditRecordsRequest(
+                page_size=50, action="policy.evaluated", resource_id=result.result_id
+            )
             page = audit.call("ListAuditRecords", request, AUDITOR, TENANT)
             found = any(r.resource_id == result.result_id and r.actor_id == ENGINEER
                         for r in page.records)  # fmt: skip

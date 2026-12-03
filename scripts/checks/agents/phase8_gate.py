@@ -186,7 +186,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             with keycloak_public() as public:
                 operator = Operator(Realm(public), TENANT)
-                cases = Cases(signing_key())
+                cases = Cases(signing_key(), TENANT)
                 try:
                     (outcome, *_) = run_set([scenario], operator, cases)
                 finally:

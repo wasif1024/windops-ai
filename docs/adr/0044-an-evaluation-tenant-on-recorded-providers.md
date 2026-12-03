@@ -71,3 +71,16 @@ A run costs one Tavily search and one extraction.
 - `make live-suite` runs it now, and `ListLiveRuns` lists the runs.
 - `windops_live_suite_passed` and `windops_live_suite_finished_seconds` drive two alerts: the latest run failed, or
   none has finished in two days.
+
+## Amendment, 2026-12-03 (M14.7): the GRP-001 exception
+
+The recordings are the one synchronous call between WindOps services that is not gRPC. External Intelligence and
+Weather reach the Evaluation Service's `/replay` over HTTPS, with mutual TLS. This ADR is the exception record GRP-001
+asks for.
+
+- **Why not gRPC:** the recordings stand in for Tavily and Open-Meteo, so they answer in those providers' own HTTP
+  formats. The services' real provider adapters then parse them unchanged, which is what the regression must exercise.
+  A gRPC call would replace exactly the code under test.
+- **Bounds:** only for tenants in `WINDOPS_REPLAY_TENANTS`, unset in production; only to callers with a certificate
+  from the cluster's CA.
+- `tests/test_grpc_only.py` fails if any other service calls another over HTTP.

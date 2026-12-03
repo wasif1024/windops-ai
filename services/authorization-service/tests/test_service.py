@@ -706,6 +706,36 @@ def test_a_change_to_who_may_approve_waits_for_a_second_administrator() -> None:
     with_service(scenario)
 
 
+def test_another_tenant_learns_nothing_of_a_change() -> None:
+    """Named from another tenant, a real change and a made-up one are refused alike, before
+    either is looked up, so neither its existence nor its state is told."""
+
+    async def scenario(stub: Any, engine: AsyncEngine) -> None:
+        held = (await stub.SetRolePermissions(
+            authorization_pb2.SetRolePermissionsRequest(
+                role=policy.OPERATIONS_MANAGER,
+                permissions=sorted(policy.permissions_of(policy.OPERATIONS_MANAGER, None)
+                                   | {"maintenance.approve"}),
+            ),
+            metadata=as_user(ADMIN), timeout=5,
+        )).pending  # fmt: skip
+        stranger = as_user(ADMIN, OTHER)
+        for change_id in (held.change_id, "00000000-0000-0000-0000-000000000000"):
+            confirm = authorization_pb2.ConfirmChangeRequest(target_tenant_id=TENANT,
+                                                             change_id=change_id)  # fmt: skip
+            decline = authorization_pb2.DeclineChangeRequest(
+                target_tenant_id=TENANT, change_id=change_id, reason="Not mine"
+            )
+            assert await code_of(stub.ConfirmChange(confirm, metadata=stranger, timeout=5)) is (
+                grpc.StatusCode.PERMISSION_DENIED
+            )
+            assert await code_of(stub.DeclineChange(decline, metadata=stranger, timeout=5)) is (
+                grpc.StatusCode.PERMISSION_DENIED
+            )
+
+    with_service(scenario)
+
+
 def test_a_lone_administrator_is_escalated_to_a_platform_administrator() -> None:
     """RBAC-007: with no second Tenant Administrator, a Platform Administrator confirms; while
     there is one, the Platform Administrator may not."""
