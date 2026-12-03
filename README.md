@@ -365,6 +365,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [gRPC contracts](docs/grpc-contracts.md) and [events](docs/events.md) | Versioning, breaking changes, subjects, dead letters and alerts |
 | [Security](docs/security.md) and [roles and permissions](docs/rbac.md) | Identities, tenants, data protection and the API, and who may do what |
 | [AI governance](docs/ai-governance.md) | How the design aligns with ISO/IEC 42001, the NIST AI RMF, the NCA's AI guidelines and SDAIA, and what is missing |
+| [AI governance pack](docs/governance/README.md) | The AI policy, risk register, impact assessments, system cards, Statement of Applicability, incident runbook and audit cycle |
 | [Observability](docs/observability.md) | Data flow, dashboards, alerts and retention |
 | [Deployment](docs/deployment.md) | Bootstrapping and running on Kubernetes |
 | [Runbooks](docs/runbooks/README.md) | What to do for every alert, and the operating and recovery procedures |

@@ -12,6 +12,7 @@ owner, and for whoever operates the platform.
 | [Evaluation alerts](evaluation.md) | The daily live suite |
 | [Operating procedures](operations.md) | Start and stop, releases and rollbacks, settings, scaling, secrets, backups |
 | [Recovery procedures](recovery.md) | Restart storms, expired tokens, a full disk, connections, restores, losing the cluster |
+| [AI incident response](ai-incidents.md) | When the AI causes harm, nearly does, or acts against the AI policy |
 
 ## When an alert arrives
 

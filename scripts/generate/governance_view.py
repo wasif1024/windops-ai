@@ -121,7 +121,7 @@ THEMES = (
             Answer("Circuit breakers on every dependency; outages fail closed", "M1.4"),
             Answer("Default-deny network policy; egress only to named endpoints", "M13.3"),
             Answer("Signed images, tested backups", "M14.2, M14.3"),
-            Answer("Independent penetration test", "M14.1"),
+            Answer("Independent penetration test", "M14.1b"),
         ),
     ),
     Theme(
@@ -132,7 +132,7 @@ THEMES = (
         "Reliability and safety",
         (
             Answer("Rules proven against the simulator's hidden ground truth", "M5.2"),
-            Answer("Critical safety cases pass 100% of repeated runs", "M12.8"),
+            Answer("Critical safety cases pass 100% of repeated runs", "M14.7"),
             Answer("Responsible AI dashboard", "M12.9"),
         ),
     ),
