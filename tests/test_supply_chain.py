@@ -327,11 +327,16 @@ def test_only_workloads_on_an_older_digest_roll_out() -> None:
             ("windops-application", f"localhost:5000/windops-alarm@{new}"),
             ("windops-application", "localhost:5000/windops-alarm-two@sha256:old"),
             ("windops-data", "localhost:5000/windops-alarm@sha256:old"),
+            ("windops-application", f"{reference('windops-alarm')}@sha256:old"),
         ),
         "windops-alarm",
         new,
     )
-    assert found == [("windops-application", "w0", "c"), ("windops-application", "w1", "c")]
+    assert found == [
+        ("windops-application", "w0", "c"),
+        ("windops-application", "w1", "c"),
+        ("windops-application", "w5", "c"),
+    ]
 
 
 # -------------------------------------------------------------------------------- commands

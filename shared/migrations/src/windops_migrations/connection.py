@@ -12,6 +12,11 @@ so one is kept until shortly before it ends, and the pool's connections are recy
 The server's certificate is public, so it is verified against Mozilla's public roots from certifi,
 never skipped. Not libpq's "system": psycopg's binary build has its own OpenSSL, which does not find
 the image's certificates, so every server failed verification on Azure.
+
+Each service's pool holds `WINDOPS_DATABASE_POOL_SIZE` connections, and opens up to
+`WINDOPS_DATABASE_MAX_OVERFLOW` more under load. Together they must fit what PostgreSQL allows, so
+each login is limited to its service's share (ADR 0056): a service that needs more sets both in its
+own Deployment, and `make postgres-provision` gives its login the room.
 """
 
 import os
@@ -34,6 +39,18 @@ POSTGRES_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
 # A token is renewed this long before it ends, and pooled connections live no longer than this.
 RENEW_SECONDS = 5 * 60
 RECYCLE_SECONDS = 45 * 60
+# Each service's share of PostgreSQL's connections, unless its Deployment sets its own (ADR 0056).
+POOL_SIZE, MAX_OVERFLOW = "WINDOPS_DATABASE_POOL_SIZE", "WINDOPS_DATABASE_MAX_OVERFLOW"
+DEFAULT_POOL_SIZE, DEFAULT_MAX_OVERFLOW = 3, 2
+
+
+def pool_limits(environ: Mapping[str, str] | None = None) -> tuple[int, int]:
+    """The pool's size and overflow, as the settings say."""
+    environ = os.environ if environ is None else environ
+    return (
+        int(environ.get(POOL_SIZE) or DEFAULT_POOL_SIZE),
+        int(environ.get(MAX_OVERFLOW) or DEFAULT_MAX_OVERFLOW),
+    )
 
 
 def database_auth(environ: Mapping[str, str] | None = None) -> str:
@@ -106,7 +123,10 @@ def _sign_in_with_tokens(engine: Engine, tokens: EntraTokens) -> None:
 def create_service_engine(
     *, tokens: EntraTokens | None = None, auth: str | None = None, **options: Any
 ) -> AsyncEngine:
-    """The service's async engine, signed in as the settings say."""
+    """The service's async engine, signed in as the settings say, with its share of connections."""
+    size, overflow = pool_limits()
+    options.setdefault("pool_size", size)
+    options.setdefault("max_overflow", overflow)
     chosen = auth or database_auth()
     if chosen == PASSWORD:
         return create_async_engine(_url(PASSWORD), **options)

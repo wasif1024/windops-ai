@@ -59,7 +59,7 @@ under load.
 
 | Workload | CPU | Memory | CPU request / limit | Memory request / limit |
 | --- | --- | --- | --- | --- |
-| PostgreSQL | 184m | 506 Mi | 190m / 1000m | 560 Mi / 768 Mi |
+| PostgreSQL | 184m | 506 Mi | 190m / 2000m | 560 Mi / 1 Gi |
 | Telemetry | 106m | 106 Mi, 185 Mi under load | 110m / 1000m | 128 Mi / 512 Mi |
 | Fault Detection | 103m | 112 Mi, 141 Mi under load | 110m / 1000m | 128 Mi / 448 Mi |
 | Keycloak | 16m | 545 Mi | 20m / 1000m | 608 Mi / 1 Gi |
@@ -80,6 +80,9 @@ under load.
 
 Three were close to their memory limits before: PostgreSQL at 99%, which a burst would have killed, and taken
 every service's connections with it; Tempo at 84%; and the collector at 88%.
+
+PostgreSQL's limits have risen since: 2000m of CPU at the Phase 13 gate (ADR 0051), and 1 Gi of memory
+for up to 160 connections in M14.3b (ADR 0056).
 
 ## Measuring again
 

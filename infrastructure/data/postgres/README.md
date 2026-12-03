@@ -20,6 +20,15 @@ administrator password.
 
 Both commands are safe to repeat, and keep existing passwords and data.
 
+## Connections
+
+Each login is limited to its service's share of the server's connections: its pool, from
+`WINDOPS_DATABASE_POOL_SIZE` and `WINDOPS_DATABASE_MAX_OVERFLOW`, plus one for its migration Job
+([ADR 0056](../../../docs/adr/0056-a-connection-budget-for-postgresql.md)). `make connection-budget`
+shows every share and fails if they do not fit `max_connections`; `make connections-check` proves the
+limits on the cluster. A service that needs a larger pool sets both settings in its Deployment, then
+`make postgres-provision` gives its login the room.
+
 ## Back up and restore
 
 Back up one service's database to a file on your machine:

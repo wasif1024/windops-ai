@@ -76,8 +76,9 @@ def read_passwords(path: Path = SECRETS_FILE) -> dict[str, str]:
     return {key: value for key, _, value in entries}
 
 
-def provisioning_sql(passwords: dict[str, str]) -> str:
-    """Return the SQL that isolates every service in `passwords`."""
+def provisioning_sql(passwords: dict[str, str], limits: dict[str, int] | None = None) -> str:
+    """Return the SQL that isolates every service in `passwords`, each login limited to its share
+    of connections in `limits`, by login name (ADR 0056)."""
     # Failed statements would otherwise be logged, including the password they contain.
     lines = [
         "SET log_statement = 'none';",
@@ -105,6 +106,9 @@ def provisioning_sql(passwords: dict[str, str]) -> str:
             f"ALTER DATABASE {name} OWNER TO {name};",
             f"REVOKE ALL ON DATABASE {name} FROM PUBLIC;",
         ]
+        if limits is not None:
+            # A service that runs away is refused itself, and cannot take everyone's connections.
+            lines.append(f"ALTER ROLE {name} CONNECTION LIMIT {int(limits[name])};")
         if service == DIAGNOSTICS:
             # Statistics views only. It holds no grant on any service's database or tables.
             lines.append(f"GRANT pg_monitor TO {name};")
@@ -130,6 +134,17 @@ def main() -> int:
         return 1
     passwords.pop(ADMIN_KEY, None)
     services = {service: passwords[service] for service in wanted}
+    # Here, not at the top: the budget reads this module's service list.
+    from scripts.setup.connection_budget import budget
+
+    limits, needed, allowed = budget()
+    if needed > allowed:
+        print(
+            f"The connection budget needs {needed} of PostgreSQL's {allowed}. "
+            "Run: make connection-budget",
+            file=sys.stderr,
+        )
+        return 1
 
     subprocess.run(
         [
@@ -146,7 +161,7 @@ def main() -> int:
             "--", "psql", "--no-psqlrc", "--quiet", "--set=ON_ERROR_STOP=1",
             f"--username={ADMIN_USER}", "--dbname=postgres",
         ],
-        input=provisioning_sql(services), capture_output=True, text=True, check=False,
+        input=provisioning_sql(services, limits), capture_output=True, text=True, check=False,
     )  # fmt: skip
     if result.returncode != 0:
         print(
@@ -154,7 +169,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"Provisioned {len(services)} databases")
+    print(f"Provisioned {len(services)} databases, using {needed} of {allowed} connections")
     return 0
 
 

@@ -51,7 +51,7 @@ async def relay(engine: AsyncEngine, stop: asyncio.Event) -> None:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
     tls = Path(os.environ["WINDOPS_TLS_DIR"])
     channels: dict[str, Any] = {}
 
