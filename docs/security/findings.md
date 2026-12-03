@@ -8,7 +8,7 @@ its reason and what would change it) or **open**.
 
 | Critical | High | Medium | Low | Open |
 | --- | --- | --- | --- | --- |
-| 0 | 1, resolved | 3: 1 resolved, 2 accepted | 6: 5 resolved, 1 accepted | 1, the independent test |
+| 0 | 1, resolved | 3: 1 resolved, 2 accepted | 7: 5 resolved, 2 accepted | 1, the independent test |
 
 ## Findings
 
@@ -25,6 +25,7 @@ its reason and what would change it) or **open**.
 | F-09 | Low | The gateway's root filesystem is writable, as APISIX writes its nginx configuration at start (Trivy KSV-0014) | **Accepted.** It runs as non-root, drops every capability, and its admin API listens only inside the pod |
 | F-10 | Low | Images come from registries no admission policy restricts (Trivy KSV-0125) | **Resolved.** Every base and third-party image is pinned by digest. Our images come only from the cluster's registry, signed; the policy controller refuses anything else in the windops namespaces (ADR 0054). `make signing-check` proves it |
 | F-11 | — | The independent penetration test NCA AICG-1 calls for has not been done | **Open.** It needs an outside tester: [scope and rules of engagement](penetration-test-scope.md). M14.1b |
+| F-12 | Low | A member of one tenant could name another tenant's pending role change on the platform confirm or decline route: the Authorization Service looked it up before asking who called, so its answer told whether the change existed, and its state. Nothing could be decided, and change IDs are random. Found by M14.7's route sweep | **Resolved.** Anyone but a Platform Administrator is refused before any lookup; a test proves a real change and a made-up one get the same refusal, and `route-sweep` checks the routes live |
 
 ## Reviewed and not findings
 
