@@ -269,12 +269,50 @@ def test_a_stopped_postgresql_is_started_before_it_is_deployed_to(
 ) -> None:
     fake = FakeAz({"group exists --name rg-windops-staging-data": "true"})
     monkeypatch.setattr(azure_deploy, "az", fake)
-    monkeypatch.setattr(azure_deploy, "az_json", lambda *_: [{"n": "psql", "s": "Stopped"}])
+    states = iter(["Stopped", "Ready"])
+    monkeypatch.setattr(azure_deploy, "az_json", lambda *_: [{"n": "psql", "s": next(states)}])
+    monkeypatch.setattr("time.sleep", lambda _: None)
     azure_deploy.start_postgres({"environment": "staging", "subscription": "s"})
     assert "postgres flexible-server start --resource-group rg-windops-staging-data" in fake.calls
     source = (ROOT / "scripts" / "setup" / "azure_deploy.py").read_text()
     up = source[source.index("def up(") : source.index("def down(")]
     assert up.index("start_postgres(config)") < up.index("deployCompute=False")
+
+
+def test_a_postgresql_still_stopping_is_waited_for_then_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """2026-11-13: a deploy found the server stopping, did not start it, and Azure refused it."""
+    fake = FakeAz({"group exists --name rg-windops-staging-data": "true"})
+    monkeypatch.setattr(azure_deploy, "az", fake)
+    states = iter(["Stopping", "Stopping", "Stopped", "Starting", "Ready"])
+    monkeypatch.setattr(azure_deploy, "az_json", lambda *_: [{"n": "psql", "s": next(states)}])
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    azure_deploy.start_postgres({"environment": "staging", "subscription": "s"})
+    starts = [c for c in fake.calls if c.startswith("postgres flexible-server start")]
+    assert len(starts) == 1
+    with pytest.raises(StopIteration):
+        next(states)  # it returned only once the server was Ready
+
+
+def test_a_ready_postgresql_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeAz({"group exists --name rg-windops-staging-data": "true"})
+    monkeypatch.setattr(azure_deploy, "az", fake)
+    monkeypatch.setattr(azure_deploy, "az_json", lambda *_: [{"n": "psql", "s": "Ready"}])
+    monkeypatch.setattr("time.sleep", lambda _: pytest.fail("waited"))
+    azure_deploy.start_postgres({"environment": "staging", "subscription": "s"})
+    assert not any(c.startswith("postgres flexible-server start") for c in fake.calls)
+
+
+def test_a_postgresql_that_never_becomes_ready_fails_the_deploy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeAz({"group exists --name rg-windops-staging-data": "true"})
+    monkeypatch.setattr(azure_deploy, "az", fake)
+    monkeypatch.setattr(azure_deploy, "az_json", lambda *_: [{"n": "psql", "s": "Updating"}])
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with pytest.raises(azure_deploy.AzureError, match="did not become Ready"):
+        azure_deploy.start_postgres({"environment": "staging", "subscription": "s"}, wait_seconds=0)
 
 
 def test_down_removes_grafanas_roles_before_deleting_it(monkeypatch: pytest.MonkeyPatch) -> None:

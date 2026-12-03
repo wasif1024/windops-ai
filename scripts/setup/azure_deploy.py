@@ -510,21 +510,38 @@ def remove_grafana_access(subscription: str, compute: str) -> None:
             az("role", "assignment", "delete", "--subscription", subscription, "--ids", *ids)
 
 
-def start_postgres(config: dict[str, Any]) -> None:
-    """Start PostgreSQL if `down` stopped it: Azure refuses changes to a stopped server, and the
-    services need it running."""
+def start_postgres(config: dict[str, Any], wait_seconds: int = 900) -> None:
+    """Start PostgreSQL if `down` stopped it, and wait until it is Ready.
+
+    Azure refuses every change to a server that is not running, even one that changes nothing, so
+    a deploy reaching a stopped server fails ("Only compute related change is allowed, when the
+    server is in stopped state"). On 2026-11-13 one did: the server was not yet "Stopped" when this
+    looked, so it was not started. Now a server stopping, starting or updating is waited for, a
+    stopped one is started, and this returns only once every server is Ready.
+    """
     data, subscription = f"rg-windops-{config['environment']}-data", config["subscription"]
     if az("group", "exists", "--name", data, "--subscription", subscription) != "true":
         return
-    servers = az_json(
-        "postgres", "flexible-server", "list", "--resource-group", data,
-        "--subscription", subscription, "--query", "[].{n:name, s:state}",
-    ) or []  # fmt: skip
-    for server in servers:
-        if server["s"] == "Stopped":
-            print(f"Starting PostgreSQL {server['n']}: about 5 minutes")
-            az("postgres", "flexible-server", "start", "--resource-group", data,
-               "--name", server["n"], "--subscription", subscription)  # fmt: skip
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        servers = az_json(
+            "postgres", "flexible-server", "list", "--resource-group", data,
+            "--subscription", subscription, "--query", "[].{n:name, s:state}",
+        ) or []  # fmt: skip
+        waiting = [s for s in servers if s["s"] != "Ready"]
+        if not waiting:
+            return
+        for server in waiting:
+            if server["s"] == "Stopped":
+                print(f"Starting PostgreSQL {server['n']}: about 5 minutes", flush=True)
+                az("postgres", "flexible-server", "start", "--resource-group", data,
+                   "--name", server["n"], "--subscription", subscription)  # fmt: skip
+            else:
+                print(f"PostgreSQL {server['n']} is {server['s']}: waiting", flush=True)
+        if time.monotonic() > deadline:
+            states = ", ".join(f"{s['n']} {s['s']}" for s in waiting)
+            raise AzureError(f"PostgreSQL did not become Ready in {wait_seconds} s: {states}")
+        time.sleep(20)
 
 
 def stop_postgres(config: dict[str, Any]) -> int:
