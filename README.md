@@ -366,6 +366,8 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [AI governance](docs/ai-governance.md) | How the design aligns with ISO/IEC 42001, the NIST AI RMF, the NCA's AI guidelines and SDAIA, and what is missing |
 | [Observability](docs/observability.md) | Data flow, dashboards, alerts and retention |
 | [Deployment](docs/deployment.md) | Bootstrapping and running on Kubernetes |
+| [Runbooks](docs/runbooks/README.md) | What to do for every alert, and the operating and recovery procedures |
+| [Backup and restore](docs/backup-and-restore.md) | What a backup holds, how to restore it, and how restores are proven |
 | [Azure deployment plan](docs/azure-plan.md) | Every Azure resource with its size and monthly price, and how to stop paying for it |
 | [Deploying with Azure DevOps](docs/azure-devops.md) | The pipeline that deploys and proves staging, and its one-time setup |
 | [Coding standards](docs/coding-standards.md) | Naming, commits, pull requests, merge rules and automated enforcement |
@@ -430,6 +432,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [0054](docs/adr/0054-signed-images-checked-at-admission.md) | Signed images, checked at admission, from the cluster's own registry |
 | [0055](docs/adr/0055-backups-verified-by-restoring-them.md) | Nightly backups, copied off the node, and verified by restoring them |
 | [0056](docs/adr/0056-a-connection-budget-for-postgresql.md) | A connection budget for PostgreSQL, each login held to its share |
+| [0057](docs/adr/0057-runbooks-linked-from-alerts-and-run.md) | Runbooks linked from every alert, and their checks run on the cluster |
 
 ## Repository layout
 

@@ -15,6 +15,10 @@ rules:
   - apiGroups: [apps]
     resources: [deployments, statefulsets, daemonsets]
     verbs: [list, watch]
+  # The nightly backup's CronJob, so a missed backup alerts (M14.4).
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -62,7 +66,7 @@ spec:
         - name: kube-state-metrics
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
           args:
-            - --resources=pods,nodes,namespaces,deployments,statefulsets,daemonsets
+            - --resources=pods,nodes,namespaces,deployments,statefulsets,daemonsets,cronjobs
           ports:
             - name: http
               containerPort: 8080

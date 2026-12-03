@@ -5,6 +5,8 @@
 *.pem
 *.key
 infrastructure/**/secrets.local.*
+# make pause-workloads saves the replicas it paused here, until make resume-workloads.
+infrastructure/minikube/paused-workloads.local.json
 
 # Python
 __pycache__/

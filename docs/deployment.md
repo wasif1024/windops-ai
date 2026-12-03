@@ -29,6 +29,7 @@ which regenerates the policies, and a test fails until you do. `make help` lists
 | Command | What it proves |
 | --- | --- |
 | `make scaffold-check` | The service template builds, runs and shuts down cleanly |
+| `make runbooks-check` | Every alert links its runbook, and every runbook's read-only Check commands run ([runbooks](runbooks/README.md)) |
 | `make connections-check` | Each PostgreSQL login is held to its share of connections, one at its share is refused alone, and the shares fit ([ADR 0056](adr/0056-a-connection-budget-for-postgresql.md)) |
 | `make backup-check` | Backups are taken nightly, copied off the node, restore identically, refuse damage, and a real restore brings the data back ([backup and restore](backup-and-restore.md)) |
 | `make signing-check` | Only signed images start in the windops namespaces; unsigned, wrongly signed, replaced and outside ones are refused |

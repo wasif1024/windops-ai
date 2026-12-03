@@ -11,6 +11,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} in {{ $labels.namespace }} cannot be scraped"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopstargetdown
       - alert: WindopsCircuitBreakerOpen
         expr: max by (workload, dependency) (windops_circuit_breaker_state) == 2
         for: 5m
@@ -19,6 +20,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} has an open breaker for {{ $labels.dependency }}"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopscircuitbreakeropen
       # A bulkhead refusing for minutes means a dependency is too slow for its share of the
       # workers, or its limit is too low for the load (RES-002).
       - alert: WindopsBulkheadRejecting
@@ -29,6 +31,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} is refusing calls to {{ $labels.dependency }}: its bulkhead is full"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsbulkheadrejecting
       # A crash loop is otherwise easy to miss, because Kubernetes keeps restarting the pod.
       - alert: WindopsPodRestarting
         expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~"windops-.*"}[6h])) >= 3
@@ -37,6 +40,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.pod }} in {{ $labels.namespace }} has restarted repeatedly"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopspodrestarting
       # Sustained errors: server faults, not a caller's own refusals, in more than 5% of a service's
       # calls for 10 minutes, when it has any traffic to speak of (SRS 10.3).
       - alert: WindopsServiceErrors
@@ -50,6 +54,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} has failed more than 5% of its calls for 10 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsserviceerrors
       # Sustained latency: a unary call's p95 past 5 seconds for 10 minutes. Streams and Sandbox tasks
       # last as long as they must, and a batch evaluation of a turbine takes a few seconds (M13.5).
       - alert: WindopsServiceSlow
@@ -61,6 +66,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.rpc_method }} on {{ $labels.workload }} has taken over 5 s at p95 for 10 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsserviceslow
   - name: windops-events
     rules:
       - alert: WindopsDeadLetterMessages
@@ -70,6 +76,7 @@ groups:
           owner: platform
         annotations:
           summary: "A message reached the dead-letter stream. Run: make dead-letters"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsdeadlettermessages
       - alert: WindopsOutboxBacklog
         expr: max by (workload) (windops_outbox_oldest_waiting_seconds) > 300
         for: 5m
@@ -78,6 +85,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} has outbox events waiting for over 5 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsoutboxbacklog
       - alert: WindopsOutboxRowsSetAside
         expr: max by (workload) (windops_outbox_failed) > 0
         labels:
@@ -85,6 +93,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.workload }} has outbox rows it cannot read"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsoutboxrowssetaside
       - alert: WindopsConsumerLag
         expr: max by (consumer_name, stream_name) (jetstream_consumer_num_pending) > 1000
         for: 10m
@@ -93,6 +102,7 @@ groups:
           owner: platform
         annotations:
           summary: "{{ $labels.consumer_name }} is behind on {{ $labels.stream_name }}"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsconsumerlag
       - alert: WindopsDataStoreDown
         expr: >-
           kube_statefulset_status_replicas_ready{namespace="windops-data"} == 0
@@ -103,6 +113,17 @@ groups:
           owner: platform
         annotations:
           summary: "A data store in windops-data has no ready replica"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsdatastoredown
+      # The backup runs nightly at 02:00 UTC (ADR 0055). A day and two hours without one succeeding
+      # means a night was missed: the CronJob failed, or did not start, as when the node is starved.
+      - alert: WindopsBackupMissed
+        expr: time() - kube_cronjob_status_last_successful_time{namespace="windops-data", cronjob="windops-backup"} > 26 * 3600
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: "No backup has succeeded for over a day. Run: make backups"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsbackupmissed
   # SRS 10.3: stale data and failed ingestion, for the Data Freshness dashboard (M4.9).
   - name: windops-telemetry
     rules:
@@ -115,6 +136,7 @@ groups:
           owner: fleet
         annotations:
           summary: "{{ $labels.turbine_id }} in {{ $labels.tenant_id }} has sent no telemetry for over 5 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrystale
       # After a day without a sample, a turbine has no age any more, only this count.
       - alert: WindopsTelemetrySilent
         expr: max by (tenant_id) (windops_telemetry_turbines{state="silent"}) > 0
@@ -124,6 +146,7 @@ groups:
           owner: fleet
         annotations:
           summary: "{{ $value }} turbines in {{ $labels.tenant_id }} have a device credential but sent nothing for a day"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrysilent
       - alert: WindopsTelemetryDelayed
         expr: >-
           histogram_quantile(0.95, sum by (tenant_id, le)
@@ -134,6 +157,7 @@ groups:
           owner: fleet
         annotations:
           summary: "Telemetry from {{ $labels.tenant_id }} arrives over 30 seconds late"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrydelayed
       # A reason seen for the first time counts from its first sample, as increase() needs two.
       - alert: WindopsTelemetryRejected
         expr: >-
@@ -144,6 +168,7 @@ groups:
           owner: fleet
         annotations:
           summary: "The device route refused many samples from {{ $labels.tenant_id }}: {{ $labels.reason }}"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetryrejected
       # Past its limit in flight, a service refuses at once so it cannot be killed for memory, and a
       # device sends again: right for a burst, a capacity problem if it lasts (ADR 0050).
       - alert: WindopsRequestsShed
@@ -154,6 +179,7 @@ groups:
           owner: fleet
         annotations:
           summary: "{{ $labels.service }} has refused requests at its in-flight limit for 10 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopsrequestsshed
       # Most forecasts answered stale or unavailable: the provider is down or turned off, and
       # decisions that need weather fail closed meanwhile (SRS 7.7).
       - alert: WindopsWeatherStale
@@ -166,6 +192,7 @@ groups:
           owner: fleet
         annotations:
           summary: "Most forecasts have been stale or unavailable for 15 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopsweatherstale
   # SRS 10.3: suspicious authorization failures and security-relevant administrator events.
   - name: windops-security
     rules:
@@ -177,6 +204,7 @@ groups:
           category: security
         annotations:
           summary: "More than 20 failed sign-ins in 10 minutes. See the Security dashboard"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsmanyfailedsignins
       - alert: WindopsManyAccessDenials
         expr: sum(increase(windops_audit_records_total{action="authorization.denied"}[10m])) > 20
         labels:
@@ -185,6 +213,7 @@ groups:
           category: security
         annotations:
           summary: "More than 20 access denials in 10 minutes. The administrator console lists who and what"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsmanyaccessdenials
       - alert: WindopsSustainedRateLimiting
         expr: sum(increase(apisix_http_status{code="429"}[10m])) > 100
         labels:
@@ -193,6 +222,7 @@ groups:
           category: security
         annotations:
           summary: "The gateway refused more than 100 requests for their rate in 10 minutes"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopssustainedratelimiting
       - alert: WindopsBreakGlassStarted
         expr: sum(increase(windops_audit_records_total{action="authorization.break_glass.started"}[5m])) > 0
         labels:
@@ -201,6 +231,7 @@ groups:
           category: security
         annotations:
           summary: "A Platform Administrator started break-glass access to a tenant (RBAC-003)"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsbreakglassstarted
       - alert: WindopsAdministratorRoleGranted
         expr: sum by (action) (increase(windops_audit_records_total{action=~"authorization\\.role\\.granted\\.(tenant|platform)-administrator"}[5m])) > 0
         labels:
@@ -209,6 +240,7 @@ groups:
           category: security
         annotations:
           summary: "An administrator role was granted: {{ $labels.action }}"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsadministratorrolegranted
   - name: windops-agents
     rules:
       # LLM-010: a run that reaches its token or cost budget ends, and a person is told. The
@@ -224,6 +256,7 @@ groups:
           owner: agents
         annotations:
           summary: "An agent run reached its token or cost budget and stopped (LLM-010). Its audit record names the run"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagentbudgetexhausted
       # SRS 7.7: Claude down. Runs pause, resumable, and resume by themselves once it answers;
       # the operator is told here. Counted from a series' first sample, as above.
       - alert: WindopsAgentRunsPausedClaudeDown
@@ -237,6 +270,7 @@ groups:
           category: agents
         annotations:
           summary: "Claude cannot be reached, so agent runs are paused. They resume when it answers, or an operator resumes them"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagentrunspausedclaudedown
       # SRS 7.7: LangSmith down. Its traces are dropped; the Audit Service stays authoritative.
       - alert: WindopsAgentTracesDropped
         expr: >-
@@ -249,6 +283,7 @@ groups:
           category: agents
         annotations:
           summary: "Agent traces could not be sent to LangSmith and were dropped. The audit trail is complete"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagenttracesdropped
       # SRS 10.3: repeated tool failures. An agent's calls to one tool keep getting no answer, or
       # the server's error, for 10 minutes: a server is down, or the agent is misusing it.
       - alert: WindopsAgentToolFailing
@@ -262,6 +297,7 @@ groups:
           category: agents
         annotations:
           summary: "{{ $labels.agent }}'s calls to {{ $labels.server }} {{ $labels.tool }} keep failing"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagenttoolfailing
       # SRS 10.3: excessive model cost. Claude cost more than $20 over the last hour, across every
       # run: far beyond a few investigations' budgets, so many runs, or a loop.
       - alert: WindopsModelCostHigh
@@ -274,6 +310,7 @@ groups:
           category: agents
         annotations:
           summary: "Claude cost more than $20 in the last hour: {{ $value | printf \"%.2f\" }} USD"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsmodelcosthigh
   - name: windops-evaluation
     rules:
       # EVL-001: the live suite asks the real Tavily and weather providers through the platform.
@@ -287,6 +324,7 @@ groups:
           category: evaluation
         annotations:
           summary: "The live suite's latest run failed: ListLiveRuns names the checks that did"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/evaluation.md#windopslivesuitefailing
       # It runs daily: two days with no finished run means its schedule has stopped.
       - alert: WindopsLiveSuiteStopped
         expr: time() - windops_live_suite_finished_seconds > 2 * 86400
@@ -296,3 +334,4 @@ groups:
           category: evaluation
         annotations:
           summary: "The live suite has not finished a run in two days"
+          runbook_url: https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/evaluation.md#windopslivesuitestopped

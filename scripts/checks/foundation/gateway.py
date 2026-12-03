@@ -240,9 +240,8 @@ def check_gateway(root: Path, key: str) -> None:
             check=False,
         )  # fmt: skip
         run("docker", "image", "rm", IMAGE, env=env, check=False)
-        kubectl(
-            "delete", "--kustomize", f"{root}/services/api-gateway/deploy", "--ignore-not-found"
-        )
+        # The gateway stays: it is the platform's, not this check's, and devices and people
+        # reach WindOps through it. Removing it once left the fleet silent for hours (M14.4).
 
 
 def main() -> int:
