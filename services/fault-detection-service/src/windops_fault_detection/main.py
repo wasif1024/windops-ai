@@ -100,7 +100,7 @@ def _client(dependency: str, slow_call_seconds: float = 1.0) -> ServiceClient:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
     tls = Path(os.environ["WINDOPS_TLS_DIR"])
 
     def stub(make: Any, setting: str) -> Any:

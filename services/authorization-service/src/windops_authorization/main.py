@@ -42,7 +42,7 @@ async def relay_audit_records(engine: AsyncEngine, stop: asyncio.Event) -> None:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
 
     async def database_ready() -> bool:
         async with engine.connect() as connection:

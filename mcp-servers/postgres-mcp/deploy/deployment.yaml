@@ -53,6 +53,11 @@ spec:
             - configMapRef:
                 name: windops-settings
           env:
+            # Statistics only, a call at a time (ADR 0056).
+            - name: WINDOPS_DATABASE_POOL_SIZE
+              value: "2"
+            - name: WINDOPS_DATABASE_MAX_OVERFLOW
+              value: "0"
             - name: WINDOPS_TLS_DIR
               value: /var/run/windops/tls
             - name: WINDOPS_IDENTITY_SECRET

@@ -73,7 +73,7 @@ def keycloak_settings() -> KeycloakSettings:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
     keycloak = KeycloakAdmin(keycloak_settings())
     signing_key = agent_signing_key()
     tls = Path(os.environ["WINDOPS_TLS_DIR"])

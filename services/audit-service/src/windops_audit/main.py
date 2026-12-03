@@ -319,7 +319,7 @@ class LazyAuthorizer:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
     authorizer = LazyAuthorizer(
         os.environ["WINDOPS_AUTHORIZATION_ADDRESS"], Path(os.environ["WINDOPS_TLS_DIR"])
     )

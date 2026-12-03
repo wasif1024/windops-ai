@@ -429,6 +429,7 @@ blank until a module needs one; add yours to `.env`, and never paste a real key 
 | [0053](docs/adr/0053-security-review-and-findings-register.md) | A threat model, a findings register, and an internal penetration test |
 | [0054](docs/adr/0054-signed-images-checked-at-admission.md) | Signed images, checked at admission, from the cluster's own registry |
 | [0055](docs/adr/0055-backups-verified-by-restoring-them.md) | Nightly backups, copied off the node, and verified by restoring them |
+| [0056](docs/adr/0056-a-connection-budget-for-postgresql.md) | A connection budget for PostgreSQL, each login held to its share |
 
 ## Repository layout
 

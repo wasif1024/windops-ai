@@ -171,7 +171,10 @@ def stale_containers(
             continue
         for container in [*spec.get("initContainers", []), *spec["containers"]]:
             image = container["image"]
-            on_image = image == reference(name) or image.startswith(f"{repository(name)}@")
+            # The policy controller pins a tag to its digest on admission: name:local@sha256:...
+            on_image = image == reference(name) or image.startswith(
+                (f"{repository(name)}@", f"{reference(name)}@")
+            )
             if on_image and image != wanted:
                 found.append((metadata["namespace"], metadata["name"], container["name"]))
     return found

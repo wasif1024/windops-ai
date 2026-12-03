@@ -78,7 +78,8 @@ def _client(dependency: str) -> ServiceClient:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=10, max_overflow=5, pool_pre_ping=True)
+    # Its pool is larger than most, set in its Deployment (ADR 0056).
+    engine = create_service_engine(pool_pre_ping=True)
     tls = Path(os.environ["WINDOPS_TLS_DIR"])
     redis = redis_connect(
         host=os.environ["WINDOPS_CACHE_HOST"],

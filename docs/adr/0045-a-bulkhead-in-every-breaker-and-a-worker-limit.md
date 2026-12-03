@@ -45,7 +45,7 @@ behavior SRS 7.7 defines for that dependency.
   defined fallback at once, not a full deadline later.
 - The defaults suit the local cluster's load. A service whose calls to one dependency are known to run higher can
   pass its own `BulkheadConfig`. M13.5's load tests and M13.6's capacity record set the measured figures.
-- The database connection pool, 5 connections plus 5 overflow in each service, remains its own bulkhead for
-  PostgreSQL, with its own timeout.
+- The database connection pool remains its own bulkhead for PostgreSQL, with its own timeout. Its size is each
+  service's share of PostgreSQL's connections (ADR 0056).
 - HTTP services, Web BFF and the MCP servers, get the per-dependency bulkheads too, since they call through the same
   breakers. Their incoming concurrency is left to the gateway's rate limits.

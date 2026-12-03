@@ -102,7 +102,7 @@ def _breaker(dependency: str, slow_call_seconds: float = 1.0) -> CircuitBreaker:
 
 
 def main() -> None:
-    engine = create_service_engine(pool_size=5, max_overflow=5, pool_pre_ping=True)
+    engine = create_service_engine(pool_pre_ping=True)
     tls = Path(os.environ["WINDOPS_TLS_DIR"])
     authorizer = _Lazy(lambda: AuthorizationClient(
         authorization_pb2_grpc.AuthorizationServiceStub(

@@ -6,6 +6,7 @@ from windops_migrations.connection import (
     create_service_engine,
     create_sync_service_engine,
     database_auth,
+    pool_limits,
 )
 from windops_migrations.runner import (
     MissingSettingError,
@@ -31,6 +32,7 @@ __all__ = [
     "find_violations",
     "in_tenant",
     "migrations_directory",
+    "pool_limits",
     "run_migrations",
     "upgrade",
 ]

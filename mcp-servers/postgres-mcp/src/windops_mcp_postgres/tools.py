@@ -86,7 +86,7 @@ def tools(services: Services, engine: AsyncEngine | None = None) -> list[Tool]:
         if engine is None:
             from windops_migrations import create_service_engine
 
-            engine = create_service_engine(pool_size=2, max_overflow=0, pool_pre_ping=True)
+            engine = create_service_engine(pool_pre_ping=True)
         return engine
 
     async def rows(query: Any) -> list[Any]:

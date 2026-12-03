@@ -54,6 +54,11 @@ spec:
             - configMapRef:
                 name: windops-settings
           env:
+            # The busiest writer: a larger share of PostgreSQL's connections (ADR 0056).
+            - name: WINDOPS_DATABASE_POOL_SIZE
+              value: "10"
+            - name: WINDOPS_DATABASE_MAX_OVERFLOW
+              value: "5"
             - name: WINDOPS_TLS_DIR
               value: /var/run/windops/tls
             - name: WINDOPS_IDENTITY_SECRET

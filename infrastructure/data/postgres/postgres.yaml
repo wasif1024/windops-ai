@@ -87,8 +87,10 @@ spec:
             - ssl_key_file=/var/run/windops/tls/tls.key
             - -c
             - hba_file=/etc/postgres/pg_hba.conf
+            # Every login's share, the administrator's and the reserved, with room (ADR 0056):
+            # `make connection-budget` adds them up.
             - -c
-            - max_connections=100
+            - max_connections=160
             - -c
             - shared_buffers=128MB
             - -c
@@ -142,9 +144,10 @@ spec:
               cpu: 190m
               memory: 560Mi
             limits:
-              # Every service's one database: room for a load test's writes and its own work.
+              # Every service's one database: room for a load test's writes and its own work,
+              # and about 2 MiB for each of up to 160 connections (ADR 0056).
               cpu: 2000m
-              memory: 768Mi
+              memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

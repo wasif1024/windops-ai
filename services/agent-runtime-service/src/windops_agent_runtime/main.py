@@ -20,7 +20,7 @@ from windops_claude import claude_breaker, load
 from windops_events import EventsUnavailableError, open_events
 from windops_grpc import ServiceClient, create_channel, run_service
 from windops_grpc.egress import EgressSwitches, egress_switches
-from windops_migrations import create_service_engine
+from windops_migrations import create_service_engine, pool_limits
 from windops_observability import resilience_metrics
 from windops_outbox import OutboxRelay
 from windops_resilience import BreakerConfig, CircuitBreaker
@@ -136,8 +136,15 @@ def tenant_switches() -> EgressSwitches:
 def main() -> None:
     slots = int(_setting("WINDOPS_RUNTIME_WORKER_SLOTS", 2))
     max_attempts = int(_setting("WINDOPS_RUNTIME_MAX_ATTEMPTS", 3))
-    # Each slot holds a connection while it works, and the API needs a few of its own.
-    engine = create_service_engine(pool_size=slots + 3, max_overflow=5, pool_pre_ping=True)
+    # Each slot holds a connection while it works, and the API needs a few of its own. The pool is
+    # set in the Deployment, within the service's share of PostgreSQL (ADR 0056).
+    size, _ = pool_limits()
+    if size < slots + 3:
+        raise SystemExit(
+            f"WINDOPS_DATABASE_POOL_SIZE is {size}, but {slots} worker slots need at least "
+            f"{slots + 3}. Raise it in the Deployment, then run: make postgres-provision"
+        )
+    engine = create_service_engine(pool_pre_ping=True)
     queue = Queue(
         engine,
         lease_seconds=_setting("WINDOPS_RUNTIME_LEASE_SECONDS", 30),
