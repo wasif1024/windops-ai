@@ -54,23 +54,26 @@ ISO/IEC 42001 clauses 4 and 5 and A.2, A.3; NIST GOVERN 1, 2 and 4; NCA governan
   hash-chained audit trail (M2.7, `make audit-check`).
 - **In place:** audit records that name both the agent and the person or service behind it, and agents that may
   only read and draft, whoever they act for (M8.5, SEC-009, SEC-010, `make agent-identity-check`).
-- **Planned:** an AI policy, the management system's scope, and named owners for each AI capability (M14.6).
+- **In place:** an [AI policy](governance/ai-policy.md), the management system's scope, and named owners for each AI
+  capability (M14.6).
 
 ### Risk and impact assessment
 
 ISO/IEC 42001 clause 6.1 and A.5; NIST MAP 1 to 5 and MANAGE 1; NCA risk management; SDAIA humanity and benefit.
 - **In place:** the Policy Service blocks or escalates every proposal on versioned rules, and fails closed (M6.1,
   `make policy-check`, [ADR 0009](adr/0009-policy-judges-a-proposal-on-facts-it-gathers.md)).
-- **Planned:** a threat model and security review (M14.1).
-- **Planned:** an AI risk register, and an impact assessment for each AI capability: who it affects, how it can fail,
-  and what limits it (M14.6).
+- **In place:** a threat model and security review (M14.1, [ADR 0053](adr/0053-security-review-and-findings-register.md)).
+- **In place:** an [AI risk register](governance/risk-register.md), and an
+  [impact assessment](governance/impact-assessments.md) for each AI capability: who it affects, how it can fail, and
+  what limits it (M14.6).
 
 ### Human oversight
 
 ISO/IEC 42001 A.9; NIST MAP 3 and MANAGE 2; NCA identity and access; SDAIA humanity.
 - **In place:** critical cases and low-confidence recommendations escalate to a person (M6.1).
-- **Planned:**
-  - agents can only draft: every attempt to submit, reserve or approve as an agent is denied (M9.5);
+- **In place:**
+  - agents can only draft: every attempt to submit, reserve or approve as an agent is denied (M9.5,
+    `make agent-denial-check`);
   - a person decides, with separation of duties, so nobody approves their own request (M10.2).
 
 ### Transparency and traceability
@@ -81,9 +84,9 @@ ISO/IEC 42001 A.6 and A.8; NIST GOVERN 1.6 and MEASURE 2.8, 2.9; NCA logging and
   - policy results that keep every rule version and input (M6.1);
   - every call to Claude follows a versioned model policy, which each run pins. Each call is recorded with its model,
     effort, stop reason, any fallback, tokens and cost, within the run's budget (M8.3, `make claude-check`).
-- **Planned:** every run pins its model, prompt and tool versions (AGT-004), and results cite their sources (M8.8).
-- **Planned:** a published system card for each AI capability: purpose, inputs, limits, models, evaluation results
-  and owners (M14.6).
+- **In place:** every run pins its model, prompt and tool versions (AGT-004), and results cite their sources (M8.8).
+- **In place:** a published [system card](governance/system-cards.md) for each AI capability: purpose, inputs, limits,
+  models, evaluation results and owners (M14.6).
 
 ### Data quality and privacy
 
@@ -111,16 +114,17 @@ ISO/IEC 42001 A.6, with ISO/IEC 27001; NIST MEASURE 2.7; NCA defense and resilie
   - default-deny network policy in every namespace, with egress only to named endpoints (M13.3,
     `make network-policies`).
 - **In place:** signed images (M14.2, ADR 0054), and nightly backups proven by restoring them (M14.3, ADR 0055).
-- **Planned:** an independent penetration test, which the NCA guidelines list (M14.1).
+- **Planned:** an independent penetration test by an outside tester, which the NCA guidelines list (M14.1b). M14.1's
+  own `make pentest` and findings register are in place.
 
 ### Validity and evaluation
 
 ISO/IEC 42001 clause 9 and A.6; NIST MEASURE 1 to 4; SDAIA reliability and safety.
 - **In place:** fault rules proven against the simulator's hidden ground truth, and a gate at the end of every phase
   (M5.2, [Phase 5 gate](phases/phase-05-exit-gate.md)).
-- **Planned:**
-  - critical safety cases must pass 100% of repeated runs (M12.8, EVL-002);
-  - a Responsible AI dashboard (M12.9).
+- **In place:** a Responsible AI dashboard (M12.9), and the deterministic SRS 10.7 gates on held-out scenarios (M12.8).
+- **Planned:** critical safety cases must pass 100% of repeated runs (EVL-002), judged on Claude in the final
+  acceptance (M14.7).
 
 ### Third parties
 
@@ -136,18 +140,20 @@ ISO/IEC 42001 A.10; NIST GOVERN 6 and MANAGE 3; NCA third-party cybersecurity; S
 ### Monitoring and improvement
 
 ISO/IEC 42001 clauses 9.2, 9.3 and 10; NIST MANAGE 4 and GOVERN 1.5; NCA logging and monitoring; SDAIA accountability.
-- **In place:** dashboards and alerts for every service and data store (M1.9).
-- **Planned (M14.6):**
-  - an AI incident response and reporting runbook: what counts as an AI incident, who decides, and who is told;
-  - an internal audit and management review cycle.
+- **In place:** dashboards and alerts for every service and data store (M1.9), each alert with its runbook (M14.4).
+- **In place (M14.6):**
+  - an [AI incident response and reporting runbook](runbooks/ai-incidents.md): what counts as an AI incident, who
+    decides, and who is told;
+  - an [internal audit and management review cycle](governance/audit-and-review.md). The first audit is due before
+    any tenant relies on the AI.
 
 ### Fairness and bias
 
 ISO/IEC 42001 A.5; NIST MEASURE 2.11; SDAIA fairness.
 - **In place:** WindOps AI makes recommendations about turbines, not people, and every decision records the rules it
   used (M6.1).
-- **Planned:** record that limited applicability, with its reason, in the Statement of Applicability, rather than
-  leave it unsaid (M14.6).
+- **In place:** that limited applicability is recorded, with its reason, in the
+  [Statement of Applicability](governance/statement-of-applicability.md), A.5.4 (M14.6).
 
 ## What was added to the plan
 
@@ -161,8 +167,10 @@ The crosswalk's gaps were added to the [tracker](phases/README.md) on 2026-11-16
 | System cards | ISO A.8; NIST MEASURE 2.8, 2.9; SDAIA transparency | M14.6 |
 | AI incident response runbook | ISO cl. 10; NIST MANAGE 4; NCA resilience | M14.6 |
 | Internal audit and management review | ISO cl. 9.2, 9.3 | M14.6 |
-| Penetration test | NCA defense; NIST MEASURE 2.7 | M14.1 Security review |
+| Penetration test | NCA defense; NIST MEASURE 2.7 | M14.1b Independent penetration test |
 | PDPL data map, transfer review and residency decisions | SDAIA PDPL; NCA data protection | M15.10 PDPL and data residency |
+
+The M14.6 documents are the [AI governance pack](governance/README.md).
 
 ## Keeping it current
 
