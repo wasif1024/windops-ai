@@ -35,6 +35,48 @@ IMAGE = reference(WORKLOAD)
 DASHBOARDS = REPOSITORY / "infrastructure" / "monitoring" / "grafana" / "dashboards"
 GRAFANA_PASSWORD_FILE = REPOSITORY / "infrastructure" / "minikube" / "secrets.local.grafana.env"
 IDENTITY_KEY_FILE = REPOSITORY / "infrastructure" / "minikube" / "secrets.local.env"
+# Every namespace denies by default, and each workload may make only the calls it makes (ADR 0047).
+# The probe is no workload of the platform's, so it gets the one path a service's telemetry takes,
+# to the collector, and only while the check runs. Cilium adds these to the collector's own.
+PROBE_POLICIES = f"""
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {WORKLOAD}-to-collector
+  namespace: {APPLICATION}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: {WORKLOAD}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: windops-otel-collector
+            k8s:io.kubernetes.pod.namespace: {OBSERVABILITY}
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {WORKLOAD}-to-collector
+  namespace: {OBSERVABILITY}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: windops-otel-collector
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: {WORKLOAD}
+            k8s:io.kubernetes.pod.namespace: {APPLICATION}
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
+"""
 WORKLOADS = (
     "deployment/windops-otel-collector",
     "statefulset/windops-tempo",
@@ -121,10 +163,14 @@ def check_microservice_panels_fill_with_traffic() -> None:
     """Rates need at least two scrapes, so send calls until those panels have data."""
     key = IDENTITY_KEY_FILE.read_text().split("=", 1)[1].strip()
     token = sign_identity(VerifiedIdentity("svc-observe-check", "tenant-observe"), key)
+    # Breakers and bulkheads show data only when something fails or overflows, which
+    # `make chaos` proves; ordinary calls fill the rest.
     required = [
         (title, expression)
         for title, expression in dashboard_queries()
-        if title.startswith("Microservice Health") and "Circuit breaker" not in title
+        if title.startswith("Microservice Health")
+        and "Circuit breaker" not in title
+        and "bulkhead" not in title
     ]
     with (
         port_forward(f"deployment/{WORKLOAD}", APPLICATION, 50051) as service_port,
@@ -198,8 +244,9 @@ def dashboard_queries() -> list[tuple[str, str]]:
     queries = []
     for path in sorted(DASHBOARDS.glob("*.json")):
         board = json.loads(path.read_text())
+        # A text panel, such as a dashboard's note, has no query.
         for panel in board["panels"]:
-            for target in panel["targets"]:
+            for target in panel.get("targets", []):
                 queries.append((f"{board['title']}: {panel['title']}", target["expr"]))
     return queries
 
@@ -316,6 +363,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="windops-observe-") as temporary:
         root = Path(temporary) / "repository"
         shutil.copytree(REPOSITORY, root, ignore=IGNORED)
+        kubectl("apply", "--filename=-", stdin=PROBE_POLICIES)
         env = deploy_probe(root)
         try:
             send_call(trace_id, request_id)
@@ -335,6 +383,9 @@ def main() -> int:
                 check=False,
             )  # fmt: skip
             run("docker", "image", "rm", IMAGE, env=env, check=False)
+            kubectl(
+                "delete", "--filename=-", "--ignore-not-found", stdin=PROBE_POLICIES, check=False
+            )
     print("Logs, traces, metrics and dashboards work on the cluster.")
     return 0
 

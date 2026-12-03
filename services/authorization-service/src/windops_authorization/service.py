@@ -510,6 +510,13 @@ class AuthorizationService(authorization_pb2_grpc.AuthorizationServiceServicer):
             await self._refuse(identity, permission, "This tenant has another Tenant "
                                "Administrator to confirm it, so it is not escalated")  # fmt: skip
 
+    async def _may_reach(self, identity: VerifiedIdentity, user: str, tenant: str) -> None:
+        """Only a Platform Administrator names another tenant's change, and is refused before
+        it is looked up: otherwise a found change, or its state, would tell another tenant's
+        member that it exists (TEN-001)."""
+        if tenant != identity.tenant_id:
+            await self._require_platform_administrator(identity, user)
+
     async def _pending(self, tenant: str, change_id: str, now: datetime) -> Any:
         async with self._engine.connect() as connection:
             row = await changes.load(connection, tenant, change_id)
@@ -558,6 +565,7 @@ class AuthorizationService(authorization_pb2_grpc.AuthorizationServiceServicer):
             )
         if replay is not None:
             return replay  # type: ignore[no-any-return]
+        await self._may_reach(identity, user, tenant)
         row = await self._pending(tenant, request.change_id, now)
         if user == row.proposed_by:
             await self._refuse(identity, "approval_policy.confirm", "A second administrator must "
@@ -617,6 +625,7 @@ class AuthorizationService(authorization_pb2_grpc.AuthorizationServiceServicer):
             )
         if replay is not None:
             return replay  # type: ignore[no-any-return]
+        await self._may_reach(identity, user, tenant)
         row = await self._pending(tenant, request.change_id, now)
         if user != row.proposed_by:
             # The proposer withdraws their own; anyone else must be able to confirm it.

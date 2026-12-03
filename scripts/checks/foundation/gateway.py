@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Prove the gateway works on the real local cluster, using a throwaway service.
 
-Run `make cluster` first. The service runs from a temporary copy of the repository, and the
-gateway and service are removed afterwards. etcd stays, because `make infra` owns it.
+Run `make cluster` first. The service runs from a temporary copy of the repository, and is removed
+afterwards with the policies that let the gateway reach it. The gateway and etcd stay: they are
+the platform's. It restarts each once, so devices and people see a few seconds' gap.
 """
 
+import re
 import shutil
 import tempfile
 import time
@@ -32,7 +34,7 @@ HOST = f"{WORKLOAD}.{APPLICATION}.svc.cluster.local"
 ROUTE_ID = "gateway-check"
 ROUTE = {
     "uri": "/health/live",
-    "plugins": {"opentelemetry": {"sampler": {"name": "always_on"}}},
+    "plugins": {"opentelemetry": {"sampler": {"name": "always_on"}}, "prometheus": {}},
     "upstream": {
         "type": "roundrobin",
         "retries": 0,
@@ -52,6 +54,50 @@ ROUTE = {
 }
 
 
+# Every namespace denies by default, and each workload may make only the calls it makes (ADR 0047).
+# The probe is no workload of the platform's, so the gateway may reach it, and it the gateway, only
+# while the check runs. Cilium adds these to the gateway's own policy.
+PROBE_POLICIES = f"""
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {WORKLOAD}-from-gateway
+  namespace: {APPLICATION}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: {WORKLOAD}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: windops-gateway
+            k8s:io.kubernetes.pod.namespace: {SYSTEM}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {WORKLOAD}-from-gateway
+  namespace: {SYSTEM}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: windops-gateway
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: {WORKLOAD}
+            k8s:io.kubernetes.pod.namespace: {APPLICATION}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+"""
+
+
 def wait_rollout(kind_name: str, namespace: str) -> None:
     kubectl("rollout", "status", kind_name, f"--namespace={namespace}", "--timeout=240s")
 
@@ -61,9 +107,13 @@ def get_statuses(url: str, count: int) -> list[int]:
 
 
 def wait_for_status(url: str, expected: int, *, attempts: int = 60) -> None:
+    """Wait for the probe to answer with this status. A 200 must be the probe's own JSON, as the
+    frontend's catch-all route answers any other GET with its page."""
     for _ in range(attempts):
         try:
-            if httpx.get(url, timeout=3).status_code == expected:
+            answer = httpx.get(url, timeout=3)
+            probe = answer.headers.get("content-type", "").startswith("application/json")
+            if answer.status_code == expected and (expected != 200 or probe):
                 return
         except httpx.HTTPError:
             pass
@@ -127,9 +177,16 @@ def check_admin_is_private() -> None:
         check=False,
     )  # fmt: skip
     kubectl("delete", "pod", name, "--namespace=default", "--ignore-not-found", "--now")
-    if "403" not in result.stdout:
-        raise RuntimeError(f"The Admin API did not refuse another pod:\n{result.stdout}")
-    print("The Admin API refused another pod, because it allows only the pod itself")
+    # The namespace's default-deny drops the connection before the gateway sees it (ADR 0047);
+    # past it, the gateway itself allows only its own pod. Either way, nothing may answer.
+    if re.search(r"HTTP/\S+ 2\d\d", result.stdout):
+        raise RuntimeError(f"The Admin API answered another pod:\n{result.stdout}")
+    if "403" in result.stdout:
+        print("The Admin API refused another pod, because it allows only the pod itself")
+    elif "timed out" in result.stdout or "refused" in result.stdout:
+        print("Another pod could not reach the Admin API: the namespace denies it by default")
+    else:
+        raise RuntimeError(f"The Admin API's refusal was not clear:\n{result.stdout}")
 
 
 def check_unhealthy_node_is_skipped(proxy: str, control: str) -> None:
@@ -191,6 +248,7 @@ def check_gateway(root: Path, key: str) -> None:
         cwd=root, env=env,
     )  # fmt: skip
     publish([WORKLOAD], roll=False)
+    kubectl("apply", "--filename=-", stdin=PROBE_POLICIES)
     kubectl("apply", "--kustomize", f"{root}/services/{DIRECTORY}/deploy")
     gateway = "deployment/windops-gateway"
     try:
@@ -210,9 +268,13 @@ def check_gateway(root: Path, key: str) -> None:
             apply_certificate(admin, key)
             # Routes persist in etcd, so an interrupted run can leave this one behind.
             remove_route(admin, key)
-            if httpx.get(f"{proxy}/health/live", timeout=5).status_code != 404:
-                raise RuntimeError("The gateway answered a path with no route")
-            print("With no route, the gateway returned 404")
+            # The frontend's catch-all route serves the browser app for any other GET, so with
+            # no route of its own the path gets the app's page, or nothing: never the probe.
+            answer = httpx.get(f"{proxy}/health/live", timeout=5)
+            if answer.headers.get("content-type", "").startswith("application/json"):
+                raise RuntimeError("The probe answered before its route existed")
+            kind = answer.headers.get("content-type", "no content")
+            print(f"With no route, the probe was not reached: {answer.status_code}, {kind}")
             apply_route(admin, key, ROUTE_ID, ROUTE)
             wait_for_status(f"{proxy}/health/live", 200)
             print("With a route, the gateway reached the service")
@@ -240,6 +302,7 @@ def check_gateway(root: Path, key: str) -> None:
             check=False,
         )  # fmt: skip
         run("docker", "image", "rm", IMAGE, env=env, check=False)
+        kubectl("delete", "--filename=-", "--ignore-not-found", stdin=PROBE_POLICIES, check=False)
         # The gateway stays: it is the platform's, not this check's, and devices and people
         # reach WindOps through it. Removing it once left the fleet silent for hours (M14.4).
 
