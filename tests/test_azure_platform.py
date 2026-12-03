@@ -315,6 +315,38 @@ def test_a_postgresql_that_never_becomes_ready_fails_the_deploy(
         azure_deploy.start_postgres({"environment": "staging", "subscription": "s"}, wait_seconds=0)
 
 
+def test_an_existing_budget_keeps_its_start_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-03: a budget made in November failed every deploy in December, as Azure refuses
+    to change a budget's start date."""
+    calls: list[tuple[str, ...]] = []
+
+    def az(*arguments: str, capture: bool = True) -> str:
+        calls.append(arguments)
+        if arguments[:3] == ("consumption", "budget", "show"):
+            return "2026-11-01T00:00:00Z"
+        return '{"properties": {"outputs": {}}}'
+
+    monkeypatch.setattr(azure_deploy, "az", az)
+    config = {"subscription": "s", "environment": "staging", "location": "swedencentral",
+              "ranges": [], "email": "alerts@example.com", "budget": 100}  # fmt: skip
+    azure_deploy.deploy(config, "operator", what_if=False)
+    create = next(c for c in calls if c[:3] == ("deployment", "sub", "create"))
+    assert "budgetStartDate=2026-11-01" in create
+
+
+def test_a_new_budget_starts_in_the_current_month(monkeypatch: pytest.MonkeyPatch) -> None:
+    def az(*arguments: str, capture: bool = True) -> str:
+        if arguments[:3] == ("consumption", "budget", "show"):
+            raise azure_deploy.AzureError("ResourceNotFound")
+        return ""
+
+    monkeypatch.setattr(azure_deploy, "az", az)
+    assert azure_deploy.budget_start({"subscription": "s", "environment": "staging"}) == ""
+    # Then the template's own default applies: the first of the current month.
+    bicep = (ROOT / "infrastructure" / "azure" / "bicep" / "main.bicep").read_text()
+    assert "param budgetStartDate string = '${utcNow('yyyy-MM')}-01'" in bicep
+
+
 def test_down_removes_grafanas_roles_before_deleting_it(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, ...]] = []
 
