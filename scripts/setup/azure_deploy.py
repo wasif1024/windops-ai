@@ -176,11 +176,32 @@ def parameters(config: dict[str, Any], operator: str, **extra: Any) -> list[str]
     return out
 
 
+def budget_start(config: dict[str, Any]) -> str:
+    """The existing budget's start date, or "" when there is none yet.
+
+    Azure refuses to change a budget's start date. The template starts a new budget in the current
+    month, so from the month after it was made every deploy failed ("Start date of budgets cannot
+    be updated"), as one did on 2026-12-03. An existing budget keeps the start it has.
+    """
+    try:
+        start = az(
+            "consumption", "budget", "show", "--subscription", config["subscription"],
+            "--budget-name", f"budget-windops-{config['environment']}",
+            "--query", "timePeriod.startDate", "--output", "tsv",
+        )  # fmt: skip
+    except AzureError:
+        return ""
+    return start[:10]
+
+
 def deploy(
     config: dict[str, Any], operator: str, what_if: bool, validate: bool = False, **extra: Any
 ) -> dict[str, Any]:
     """Create the deployment, or show what it would change. `validate` also runs Azure's own
     preflight checks, such as name lengths, which what-if does not."""
+    start = budget_start(config)
+    if start:
+        extra.setdefault("budgetStartDate", start)
     command = "what-if" if what_if else "create"
     arguments = [
         "deployment", "sub", command,
