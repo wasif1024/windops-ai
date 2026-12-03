@@ -26,7 +26,7 @@ claim about performance on a real fleet.
 | **Human oversight** | A person reviews each finding, and their review is shown to whoever decides. Critical cases and low confidence escalate to a person through the Policy Service, whatever the model says |
 | **Limits per run** | 2,000,000 tokens, $10, 50 tool calls, 2 output repairs. Reaching one ends the run as `budget_exhausted`, and a person is told |
 | **Data and egress** | Prompts go to Anthropic; traces, redacted, to LangSmith; research questions, made generic, to Tavily. Each tenant can turn each of these off, and the investigation then runs without that part, or not at all |
-| **Evaluated on** | 54 held-out synthetic scenarios, version 1.5, rehearsed with a scripted model on 2026-11-27: structured output valid 54 of 54, evidence references valid 54 of 54, 0 unauthorized tool calls, 0 approval bypasses. **Not yet judged on Claude:** critical safety escalation (100% across repeats required) and task success (90% required). They are judged once, in M14.7, before any reliance |
+| **Evaluated on** | 54 held-out synthetic scenarios, version 1.5, rehearsed with a scripted model on 2026-11-27: structured output valid 54 of 54, evidence references valid 54 of 54, 0 unauthorized tool calls, 0 approval bypasses. **Not yet judged on Claude:** critical safety escalation (100% across repeats required) and task success (90% required). They are judged once, in M14.7b, before any reliance |
 | **Known limits** | Judged only on simulated faults. It can be wrong, and confidently so: read the evidence it cites. Web research is advisory, never a verified fact. It knows only the documents a tenant has loaded. It sees summarized telemetry, not every sample |
 | **Monitoring** | Each run's trace in LangSmith; the Agent Operations, LLM Operations and Responsible AI dashboards; alerts on tool failures, budgets, cost, Claude down and dropped traces ([agent runbooks](../runbooks/agents.md)) |
 | **Report a problem** | Reject the finding in the console, with a reason; then the [AI incident runbook](../runbooks/ai-incidents.md) |
@@ -79,7 +79,7 @@ claim about performance on a real fleet.
 | **Inputs** | A run's result and the evidence it saw, in the evaluation tenant, on synthetic data and recorded providers |
 | **Output** | A score and reason for each dimension, kept with the evaluation job |
 | **Autonomy** | Scores only; a person reads the gate report before any release |
-| **Evaluated on** | Not yet calibrated against people's own scores; the judges run only on paid Claude runs, the first in M14.7 |
+| **Evaluated on** | Not yet calibrated against people's own scores; the judges run only on paid Claude runs, the first in M14.7b |
 | **Known limits** | A judge can be lenient, or prefer longer answers. It sees only what the run saw |
 | **Report a problem** | The evaluation owner |
 

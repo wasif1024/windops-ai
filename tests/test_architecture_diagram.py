@@ -62,18 +62,20 @@ def test_roadmap_progress_counts_ticked_modules(tmp_path: Path) -> None:
     assert read_phase_progress(tracker) == [("1", "First", 1, 2), ("2", "Second", 0, 1)]
 
 
-def test_readme_shows_one_architecture_diagram_and_the_animation() -> None:
-    """The README is the overview: the Kubernetes view, the agents' animation, the console as it
-    runs and the governance crosswalk, nothing more."""
+def test_readme_shows_the_architecture_the_animation_and_the_console() -> None:
+    """The README is the overview: the console as it runs, the agents' animation, the platform
+    architecture, the governance crosswalk and the view on Azure, nothing more."""
     readme = (ROOT / "README.md").read_text()
     images = re.findall(r"docs/assets/[\w-]+\.(?:png|gif)", readme)
     assert sorted(set(images)) == [
         "docs/assets/agent-orchestration.gif", "docs/assets/ai-governance.png",
         "docs/assets/console-tour.png", "docs/assets/kubernetes-on-azure.png",
+        "docs/assets/platform-architecture.png",
     ]  # fmt: skip
-    # The architecture comes before the agents, and the detailed diagrams are a link away.
-    assert readme.index("kubernetes-on-azure.png") < readme.index("agent-orchestration.gif")
-    assert "(docs/architecture.md)" in readme
+    # What it is first, then how an investigation runs, then what it is built of.
+    assert readme.index("console-tour.png") < readme.index("agent-orchestration.gif")
+    assert readme.index("agent-orchestration.gif") < readme.index("platform-architecture.png")
+    assert readme.index("platform-architecture.png") < readme.index("kubernetes-on-azure.png")
 
 
 def test_the_architecture_document_has_the_detailed_diagrams() -> None:
@@ -143,8 +145,7 @@ def test_readme_shows_the_console_as_it_runs() -> None:
     # The scaffold check runs the tests in a copy without the assets, so check files where they are.
     if (ROOT / "docs/assets").is_dir():
         assert all((ROOT / screen).is_file() for screen in screens)
-    assert readme.index("agent-orchestration.gif") < readme.index("## The console today")
-    assert readme.index("## The console today") < readme.index("console-tour.png")
+    assert readme.index("## The console") < readme.index("docs/assets/screens/")
 
 
 def test_readme_shows_the_industry_images() -> None:

@@ -60,8 +60,8 @@ Each is a design rule of the SRS, and each is enforced and tested, not only stat
 | No AI action without a person's decision | 0 approval bypasses | SRS 10.7 gate, `make full-flow-check` |
 | No tool used outside an agent's allowlist | 0 unauthorized tool executions | SRS 10.7 gate, `make eval` |
 | Every evidence-requiring claim cited | 100% valid references | SRS 10.7 gate, `make eval` |
-| Critical safety cases escalated | 100% across all repeats | SRS 10.7 gate, judged on Claude (M14.7) |
-| Useful diagnoses | At least 90% task success held out | SRS 10.7 gate, judged on Claude (M14.7) |
+| Critical safety cases escalated | 100% across all repeats | SRS 10.7 gate, judged on Claude (M14.7b) |
+| Useful diagnoses | At least 90% task success held out | SRS 10.7 gate, judged on Claude (M14.7b) |
 | AI incidents handled | Every one recorded and reviewed | [AI incident runbook](../runbooks/ai-incidents.md) |
 
 ## Roles and named owners

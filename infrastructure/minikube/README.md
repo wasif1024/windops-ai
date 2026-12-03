@@ -19,7 +19,7 @@ with. Git ignores them, so never commit them. Images come first: only signed ima
 namespaces, and Keycloak starts in `make infra` ([ADR 0054](../../docs/adr/0054-signed-images-checked-at-admission.md)).
 
 `make infra` and `make services` also put the settings from `.env` into the `windops-settings` ConfigMap, the same
-as `make config`. See [Settings and provider keys](../../README.md#settings-and-provider-keys). `make dev` runs all
+as `make config`. See [Configuration](../../docs/configuration.md). `make dev` runs all
 of this the first time.
 
 ## Day to day

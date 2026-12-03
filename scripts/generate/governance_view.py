@@ -132,7 +132,7 @@ THEMES = (
         "Reliability and safety",
         (
             Answer("Rules proven against the simulator's hidden ground truth", "M5.2"),
-            Answer("Critical safety cases pass 100% of repeated runs", "M14.7"),
+            Answer("Critical safety cases pass 100% of repeated runs", "M14.7b"),
             Answer("Responsible AI dashboard", "M12.9"),
         ),
     ),
