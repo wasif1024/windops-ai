@@ -122,6 +122,8 @@ BUILT_TARGETS = {
     "snapshot-check",
     "eval",
     "chaos",
+    "seed-demo",
+    "smoke-test",
 }
 PLANNED_TARGETS = SRS_TARGETS - BUILT_TARGETS
 
