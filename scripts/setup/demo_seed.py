@@ -2,7 +2,8 @@
 """Seed the demo: its roles, tenants, assets, devices and documents, and a fault case in each
 demo tenant (SRS 11.4, M14.5). Safe to repeat.
 
-Run `make identity-seed`, `make migrate`, `make services` and `make gateway-routes` first. Then:
+Run `make identity-seed`, `make migrate` and `make services`, which loads the gateway's routes,
+first. Then:
 
 1. the seeds every demo needs, each safe to repeat: the demo users' roles, the tenants, the wind
    farms and turbines, a device credential for each, and the synthetic documents;

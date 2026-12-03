@@ -39,7 +39,8 @@ def main() -> int:
     subprocess.run(
         [
             "kubectl", "--context", CONTEXT, "rollout", "status", STATEFULSET,
-            f"--namespace={NAMESPACE}", "--timeout=180s",
+            # A new cluster pulls each image for the first time.
+            f"--namespace={NAMESPACE}", "--timeout=600s",
         ],
         check=True,
     )  # fmt: skip

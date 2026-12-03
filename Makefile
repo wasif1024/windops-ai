@@ -16,7 +16,7 @@ REGISTRY := localhost:5000
 # command that does nothing yet can never look like it passed.
 PLANNED_TARGETS :=
 
-.PHONY: help dev seed-demo smoke-test acceptance chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete pause-workloads resume-workloads cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision connection-budget connections-check postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters firing metric runbooks-check phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest signing-check backup backups restore backup-check gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
+.PHONY: help dev seed-demo smoke-test acceptance chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete pause-workloads resume-workloads cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision connection-budget connections-check postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters firing metric runbooks-check phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest signing-check backup backups restore backup-check gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate phase-14-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
 
 help: ## Show the available commands
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | sed -E 's/:.*## /|/' | awk -F'|' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -115,9 +115,11 @@ cluster: ## Start the local cluster on Cilium, with SRS 11.4 settings for a 16 G
 		--kubernetes-version=v1.35.1 --cpus=6 --memory=10240 --cni=cilium --keep-context || exit 1; \
 	minikube -p $(CLUSTER) addons enable metrics-server || exit 1; \
 	if [ -n "$$previous" ]; then kubectl config use-context "$$previous" >/dev/null; fi
+	@# A new node is NotReady until Cilium starts, which can take minutes; nothing schedules before.
+	kubectl --context $(CLUSTER) wait --for=condition=Ready node --all --timeout=600s
 	@# The registry make images pushes and signs to (ADR 0054).
 	kubectl --context $(CLUSTER) apply --kustomize infrastructure/security/registry
-	kubectl --context $(CLUSTER) rollout status deployment/registry --namespace=windops-registry --timeout=180s
+	kubectl --context $(CLUSTER) rollout status deployment/registry --namespace=windops-registry --timeout=600s
 
 cluster-stop: ## Stop the local cluster and free its memory, keeping its data
 	minikube stop -p $(CLUSTER) --keep-context-active
@@ -469,9 +471,20 @@ logs: ## Follow a workload's logs: make logs NAME=windops-telemetry
 	@test -n "$(NAME)" || { echo "Usage: make logs NAME=windops-telemetry" >&2; exit 1; }
 	kubectl --context $(CLUSTER) logs --all-namespaces --follow --selector=app.kubernetes.io/name=$(NAME)
 
-services: ## Deploy the gateway and services, using the chosen overlay
+services: ## Deploy the gateway and services, using the chosen overlay, then load the gateway's routes
 	uv run python -m scripts.setup.apply_settings
 	kubectl --context $(CLUSTER) apply --kustomize $(KUBERNETES_DIR)/overlays/$(OVERLAY)
+	@# Every workload's pods ready, so what follows can reach them; a new cluster pulls each image
+	@# first. Not condition=Available: a new one-replica Deployment that may lose one has it at once.
+	@# The simulator is ready once its turbines have device credentials, which make seed-demo gives.
+	@for workload in $$(kubectl --context $(CLUSTER) get deployments --all-namespaces \
+		--output=jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{" "}{end}'); do \
+		case "$$workload" in */windops-simulator) continue ;; esac; \
+		kubectl --context $(CLUSTER) rollout status "deployment/$${workload#*/}" \
+			--namespace="$${workload%%/*}" --timeout=900s >/dev/null || exit 1; \
+	done; echo "Every Deployment is ready"
+	@# The gateway's routes and certificates live in its etcd, which starts empty on a new cluster.
+	uv run python -m scripts.setup.gateway_routes
 
 config: ## Put the WINDOPS_ settings from .env into the cluster, and restart what reads them
 	uv run python -m scripts.setup.apply_settings
@@ -557,6 +570,9 @@ browser-coverage-check: ## After make frontend-check, prove every SRS 4.11 scree
 
 acceptance: ## Final acceptance: every SRS 13.1 criterion proved again on the cluster, the full flow and the rehearsed SRS 10.7 gates, no Claude cost (M14.7)
 	uv run python -m scripts.checks.gates.acceptance
+
+phase-14-gate: ## Check the Phase 14 exit gate after a clean bootstrap: no critical findings, then the smoke and end-to-end tests and the phase's checks
+	uv run python -m scripts.checks.gates.phase_14
 
 phase-13-gate: ## Check the Phase 13 exit gate on the cluster: breakers, independent scaling, capacity, then every Phase 13 check
 	uv run python -m scripts.checks.gates.phase_13

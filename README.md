@@ -47,6 +47,10 @@ laptop ([evidence](docs/phases/phase-04a-exit-gate.md)).
   Calls spread across replicas, stateless services autoscale, and load tests measure ingestion, investigations and
   every rate limit. Every workload is sized from measurement, and every alert reaches its owner
   ([Phase 13](docs/phases/phase-13-exit-gate.md)).
+- **Ready to release:** a threat model and findings register with nothing critical, signed images only, nightly backups
+  proven by restoring them, a runbook for every alert, and an AI governance pack. From no cluster, the SRS 11.4
+  bootstrap builds, seeds and checks the whole platform in about 40 minutes, and every SRS 13.1 criterion is
+  accepted ([Phase 14](docs/phases/phase-14-exit-gate.md), [final acceptance](docs/phases/final-acceptance.md)).
 
 <table>
   <tr>
@@ -261,6 +265,7 @@ only read access unless it needs more.
 | 11. Frontend completion | Done, [exit gate](docs/phases/phase-11-exit-gate.md): every screen, as each of 8 roles, on a desktop and a phone |
 | 12. Full evaluation | Done, [exit gate](docs/phases/phase-12-exit-gate.md): 54 held-out scenarios rehearsed, the paid model-judged gates after all phases |
 | 13. Resilience and scale | Done, [exit gate](docs/phases/phase-13-exit-gate.md): every breaker test passes, services scale independently, and capacity is measured |
+| 14. Hardening and release | Done, [exit gate](docs/phases/phase-14-exit-gate.md): no critical findings, and a clean `make` bootstrap passes the smoke and end-to-end tests; [final acceptance](docs/phases/final-acceptance.md) of every SRS 13.1 criterion |
 
 | Running today | |
 | --- | --- |

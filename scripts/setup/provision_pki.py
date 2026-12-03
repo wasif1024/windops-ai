@@ -49,7 +49,7 @@ def main() -> int:
         return 1
     ready = kubectl(
         "wait", "certificate/windops-internal-ca", f"--namespace={NAMESPACE}",
-        "--for=condition=Ready", "--timeout=120s",
+        "--for=condition=Ready", "--timeout=600s",
     )  # fmt: skip
     if ready.returncode != 0:
         print(f"The CA is not ready: {ready.stderr}", file=sys.stderr)
