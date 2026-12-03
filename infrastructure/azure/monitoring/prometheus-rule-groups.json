@@ -15,7 +15,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} in {{ $labels.namespace }} cannot be scraped"
+            "summary": "{{ $labels.workload }} in {{ $labels.namespace }} cannot be scraped",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopstargetdown"
           },
           "enabled": true
         },
@@ -29,7 +30,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} has an open breaker for {{ $labels.dependency }}"
+            "summary": "{{ $labels.workload }} has an open breaker for {{ $labels.dependency }}",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopscircuitbreakeropen"
           },
           "enabled": true
         },
@@ -43,7 +45,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} is refusing calls to {{ $labels.dependency }}: its bulkhead is full"
+            "summary": "{{ $labels.workload }} is refusing calls to {{ $labels.dependency }}: its bulkhead is full",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsbulkheadrejecting"
           },
           "enabled": true
         },
@@ -57,7 +60,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.pod }} in {{ $labels.namespace }} has restarted repeatedly"
+            "summary": "{{ $labels.pod }} in {{ $labels.namespace }} has restarted repeatedly",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopspodrestarting"
           },
           "enabled": true
         },
@@ -71,7 +75,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} has failed more than 5% of its calls for 10 minutes"
+            "summary": "{{ $labels.workload }} has failed more than 5% of its calls for 10 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsserviceerrors"
           },
           "enabled": true
         },
@@ -85,7 +90,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.rpc_method }} on {{ $labels.workload }} has taken over 5 s at p95 for 10 minutes"
+            "summary": "{{ $labels.rpc_method }} on {{ $labels.workload }} has taken over 5 s at p95 for 10 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsserviceslow"
           },
           "enabled": true
         }
@@ -105,7 +111,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} has outbox events waiting for over 5 minutes"
+            "summary": "{{ $labels.workload }} has outbox events waiting for over 5 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsoutboxbacklog"
           },
           "enabled": true
         },
@@ -119,7 +126,8 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "{{ $labels.workload }} has outbox rows it cannot read"
+            "summary": "{{ $labels.workload }} has outbox rows it cannot read",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsoutboxrowssetaside"
           },
           "enabled": true
         },
@@ -133,7 +141,23 @@
             "owner": "platform"
           },
           "annotations": {
-            "summary": "A data store in windops-data has no ready replica"
+            "summary": "A data store in windops-data has no ready replica",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsdatastoredown"
+          },
+          "enabled": true
+        },
+        {
+          "alert": "WindopsBackupMissed",
+          "expression": "time() - kube_cronjob_status_last_successful_time{namespace=\"windops-data\", cronjob=\"windops-backup\"} > 26 * 3600",
+          "for": "PT1M",
+          "severity": 2,
+          "labels": {
+            "severity": "warning",
+            "owner": "platform"
+          },
+          "annotations": {
+            "summary": "No backup has succeeded for over a day. Run: make backups",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/platform.md#windopsbackupmissed"
           },
           "enabled": true
         }
@@ -153,7 +177,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "{{ $labels.turbine_id }} in {{ $labels.tenant_id }} has sent no telemetry for over 5 minutes"
+            "summary": "{{ $labels.turbine_id }} in {{ $labels.tenant_id }} has sent no telemetry for over 5 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrystale"
           },
           "enabled": true
         },
@@ -167,7 +192,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "{{ $value }} turbines in {{ $labels.tenant_id }} have a device credential but sent nothing for a day"
+            "summary": "{{ $value }} turbines in {{ $labels.tenant_id }} have a device credential but sent nothing for a day",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrysilent"
           },
           "enabled": true
         },
@@ -181,7 +207,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "Telemetry from {{ $labels.tenant_id }} arrives over 30 seconds late"
+            "summary": "Telemetry from {{ $labels.tenant_id }} arrives over 30 seconds late",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetrydelayed"
           },
           "enabled": true
         },
@@ -195,7 +222,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "The device route refused many samples from {{ $labels.tenant_id }}: {{ $labels.reason }}"
+            "summary": "The device route refused many samples from {{ $labels.tenant_id }}: {{ $labels.reason }}",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopstelemetryrejected"
           },
           "enabled": true
         },
@@ -209,7 +237,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "{{ $labels.service }} has refused requests at its in-flight limit for 10 minutes"
+            "summary": "{{ $labels.service }} has refused requests at its in-flight limit for 10 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopsrequestsshed"
           },
           "enabled": true
         },
@@ -223,7 +252,8 @@
             "owner": "fleet"
           },
           "annotations": {
-            "summary": "Most forecasts have been stale or unavailable for 15 minutes"
+            "summary": "Most forecasts have been stale or unavailable for 15 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/fleet.md#windopsweatherstale"
           },
           "enabled": true
         }
@@ -244,7 +274,8 @@
             "category": "security"
           },
           "annotations": {
-            "summary": "More than 20 failed sign-ins in 10 minutes. See the Security dashboard"
+            "summary": "More than 20 failed sign-ins in 10 minutes. See the Security dashboard",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsmanyfailedsignins"
           },
           "enabled": true
         },
@@ -259,7 +290,8 @@
             "category": "security"
           },
           "annotations": {
-            "summary": "More than 20 access denials in 10 minutes. The administrator console lists who and what"
+            "summary": "More than 20 access denials in 10 minutes. The administrator console lists who and what",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsmanyaccessdenials"
           },
           "enabled": true
         },
@@ -274,7 +306,8 @@
             "category": "security"
           },
           "annotations": {
-            "summary": "The gateway refused more than 100 requests for their rate in 10 minutes"
+            "summary": "The gateway refused more than 100 requests for their rate in 10 minutes",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopssustainedratelimiting"
           },
           "enabled": true
         },
@@ -289,7 +322,8 @@
             "category": "security"
           },
           "annotations": {
-            "summary": "A Platform Administrator started break-glass access to a tenant (RBAC-003)"
+            "summary": "A Platform Administrator started break-glass access to a tenant (RBAC-003)",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsbreakglassstarted"
           },
           "enabled": true
         },
@@ -304,7 +338,8 @@
             "category": "security"
           },
           "annotations": {
-            "summary": "An administrator role was granted: {{ $labels.action }}"
+            "summary": "An administrator role was granted: {{ $labels.action }}",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/security.md#windopsadministratorrolegranted"
           },
           "enabled": true
         }
@@ -324,7 +359,8 @@
             "owner": "agents"
           },
           "annotations": {
-            "summary": "An agent run reached its token or cost budget and stopped (LLM-010). Its audit record names the run"
+            "summary": "An agent run reached its token or cost budget and stopped (LLM-010). Its audit record names the run",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagentbudgetexhausted"
           },
           "enabled": true
         },
@@ -339,7 +375,8 @@
             "category": "agents"
           },
           "annotations": {
-            "summary": "Claude cannot be reached, so agent runs are paused. They resume when it answers, or an operator resumes them"
+            "summary": "Claude cannot be reached, so agent runs are paused. They resume when it answers, or an operator resumes them",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagentrunspausedclaudedown"
           },
           "enabled": true
         },
@@ -354,7 +391,8 @@
             "category": "agents"
           },
           "annotations": {
-            "summary": "Agent traces could not be sent to LangSmith and were dropped. The audit trail is complete"
+            "summary": "Agent traces could not be sent to LangSmith and were dropped. The audit trail is complete",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagenttracesdropped"
           },
           "enabled": true
         },
@@ -369,7 +407,8 @@
             "category": "agents"
           },
           "annotations": {
-            "summary": "{{ $labels.agent }}'s calls to {{ $labels.server }} {{ $labels.tool }} keep failing"
+            "summary": "{{ $labels.agent }}'s calls to {{ $labels.server }} {{ $labels.tool }} keep failing",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsagenttoolfailing"
           },
           "enabled": true
         },
@@ -384,7 +423,8 @@
             "category": "agents"
           },
           "annotations": {
-            "summary": "Claude cost more than $20 in the last hour: {{ $value | printf \"%.2f\" }} USD"
+            "summary": "Claude cost more than $20 in the last hour: {{ $value | printf \"%.2f\" }} USD",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/agents.md#windopsmodelcosthigh"
           },
           "enabled": true
         }
@@ -405,7 +445,8 @@
             "category": "evaluation"
           },
           "annotations": {
-            "summary": "The live suite's latest run failed: ListLiveRuns names the checks that did"
+            "summary": "The live suite's latest run failed: ListLiveRuns names the checks that did",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/evaluation.md#windopslivesuitefailing"
           },
           "enabled": true
         },
@@ -420,7 +461,8 @@
             "category": "evaluation"
           },
           "annotations": {
-            "summary": "The live suite has not finished a run in two days"
+            "summary": "The live suite has not finished a run in two days",
+            "runbook_url": "https://github.com/wasif1024/windops-ai/blob/main/docs/runbooks/evaluation.md#windopslivesuitestopped"
           },
           "enabled": true
         }

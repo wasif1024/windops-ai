@@ -81,11 +81,12 @@ Grafana for Loki (ADR 0047).
 ## Alerts
 
 Every alert has a severity and an owner, and Alertmanager routes it by both (SRS 10.3, ADR 0052). `make alerts-check`
-proves the rules are loaded and routed, end to end.
+proves the rules are loaded and routed, end to end. Each alert links its [runbook](runbooks/README.md), and `make firing`
+lists what is firing with those links.
 
 | Owner | Alerts |
 | --- | --- |
-| platform | Services or data stores down, sustained errors or latency, open breakers, full bulkheads, restarting pods, outbox and event backlog, dead letters |
+| platform | Services or data stores down, sustained errors or latency, open breakers, full bulkheads, restarting pods, outbox and event backlog, dead letters, a missed backup |
 | fleet | Stale, silent or delayed telemetry, refused samples, requests shed at the in-flight limit, stale weather |
 | agents | Runs paused while Claude is down, failing tools, model cost, exhausted budgets, dropped traces |
 | security | Failed sign-ins, access denials, sustained rate limiting, break-glass, administrator roles granted |

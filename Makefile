@@ -18,7 +18,7 @@ PLANNED_TARGETS := \
 	seed-demo:M14.5 \
 	smoke-test:M14.5
 
-.PHONY: help dev chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision connection-budget connections-check postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest signing-check backup backups restore backup-check gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
+.PHONY: help dev chaos demo-logins config install lint format typecheck test audit contracts contracts-gen check logs services sample-check autoscaling-check load-test capacity alerts-check phase-1-gate service images scaffold-check cluster cluster-stop cluster-delete pause-workloads resume-workloads cluster-check infra secrets clean gateway gateway-routes gateway-forward gateway-check observability-forward observability-check postgres-provision connection-budget connections-check postgres-check redis-check qdrant-check nats-check migrate migration migrate-check outbox-check audit-check events-check dead-letters firing metric runbooks-check phase-2-gate phase-3-gate phase-4-gate route-sweep identity-seed identity-check mfa-check mtls-check data-tls-check authorization-seed authorization-check policy-change-check identity-service-check tenant-seed tenant-check egress-check cross-tenant-check edge-check openapi readme-screens bff-check pentest signing-check backup backups restore backup-check gateway-policy-check token-exchange-check agent-identity-check mcp-check mcp-servers-check frontend-test frontend-check admin-api-check platform-api-check security-check asset-seed asset-check telemetry-devices telemetry-check simulator-check telemetry-storage-check cms-check data-quality-check snapshot-check freshness-check fault-stream-check alarm-check fault-rules-check detection-check case-check fault-case-check maintenance-check inventory-check approval-check stale-check resume-check notification-check verification-check stale-watch-check full-flow-check phase-5-gate policy-check impact-check weather-check boundary-check weather-outage-check phase-6-gate citation-check phase-7-gate vendor-check runtime-check workflow-check agent-tools-check team-check planner-check agent-denial-check trace-check sandbox-check progress-check regression eval eval-report live-suite evaluation-check scenarios scenarios-lock phase-8-gate phase-9-gate phase-10-gate phase-11-gate phase-12-gate phase-13-gate browser-coverage-check claude-check claude-policy-lock knowledge-seed knowledge-check retrieval-check research-check servicebus-provision servicebus-check autoscaling azure-overlay azure-monitoring azure-foundation azure-plan azure-up azure-down azure-destroy azure-platform azure-prove azure-stop-postgres azure-logs azure-pipeline-identity $(foreach item,$(PLANNED_TARGETS),$(firstword $(subst :, ,$(item))))
 
 help: ## Show the available commands
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | sed -E 's/:.*## /|/' | awk -F'|' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -127,6 +127,12 @@ cluster-stop: ## Stop the local cluster and free its memory, keeping its data
 cluster-delete: ## Delete the local cluster and all its data
 	minikube delete -p $(CLUSTER)
 
+pause-workloads: ## Give the node room: scale the application, MCP and observability workloads to 0, saving their replicas
+	uv run python -m scripts.setup.workloads pause
+
+resume-workloads: ## Bring paused workloads back, four at a time, each batch ready before the next
+	uv run python -m scripts.setup.workloads resume
+
 cluster-check: ## Deploy a throwaway service to prove the manifests work on the cluster
 	uv run python -m scripts.checks.foundation.cluster
 
@@ -171,6 +177,15 @@ events-check: ## Prove the event metrics, dashboards and alerts work, using real
 
 dead-letters: ## List the messages in the dead-letter stream, without their contents
 	uv run python -m scripts.dev.dead_letters
+
+firing: ## List the alerts firing or pending now, each with its runbook (docs/runbooks)
+	uv run python -m scripts.dev.prometheus firing
+
+metric: ## Show a Prometheus query's result, read-only: make metric QUERY='windops_outbox_failed > 0'
+	uv run python -m scripts.dev.prometheus metric
+
+runbooks-check: ## Run every runbook's read-only Check commands on the cluster, and prove each alert links its runbook (M14.4)
+	uv run python -m scripts.checks.foundation.runbooks
 
 identity-seed: ## Create the Keycloak realm, tenants, client and demo users
 	uv run python -m scripts.setup.identity_seed
