@@ -377,7 +377,7 @@ RUNTIMES = (
 AZURE_COSTS = (
     ("Idle", "data only, between demos", "$20 a month"),
     ("Proof run", "deploy, prove, remove: the plan", "$2.50 a run"),
-    ("Demo", "compute for 60 hours a month", "$98"),
+    ("Demo", "compute for 60 hours a month", "$101"),
 )
 GUARDRAILS = (
     "Agents recommend and draft. Policy, Approval and people decide.",
@@ -943,7 +943,7 @@ def draw_compute_group(c: Canvas, top: float, bottom: float) -> list[float]:
     amber = KINDS["human"][0]
     c.box(56, top, 560, bottom, fill=mix(BG, amber, 0.05), outline=amber, radius=10)
     c.text(70, top + 17, "rg-windops-staging-compute", 13, True, amber)
-    note = "about $1.20 an hour with Managed Grafana, deleted after each run"
+    note = "about $1.25 an hour with Managed Grafana, deleted after each run"
     c.text(70, top + 35, note, 12, color=MUTED)
     c.node(
         72,
@@ -1040,7 +1040,7 @@ def draw_local_and_azure(c: Canvas, x0: float, top: float, x1: float) -> float:
 
 
 def draw_azure_costs(c: Canvas, x0: float, top: float, x1: float) -> float:
-    costs = (*AZURE_COSTS, ("Always on", "everything, all month", "$938"))
+    costs = (*AZURE_COSTS, ("Always on", "everything, all month", "$975"))
     height = 40 + len(costs) * 24
     c.frame(x0, top, x1, top + height, "Cost, from docs/azure-plan.md")
     for index, (name, note, price) in enumerate(costs):
