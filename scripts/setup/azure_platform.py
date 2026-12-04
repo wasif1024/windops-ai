@@ -13,16 +13,19 @@ It deploys the services that prove the platform's Azure services, with no stored
 | Mutual TLS | cert-manager issues each service's certificate from the CA kept in Key Vault |
 | Azure Monitor | Traces reach Application Insights, and managed Prometheus scrapes the pods |
 
-The other services need Keycloak, Redis or the gateway's etcd in the cluster, which the full
-deployment brings in Phase 15, so they are left out here. In order, it:
+The gateway, console and simulator come with the public address in Phase 15 step 4. In order, it:
 
 1. starts PostgreSQL if `make azure-down` stopped it, as `make azure-up` does too;
 2. builds the services' images and pushes them to the registry, tagged with the commit;
-3. writes each service's database settings, and the internal signing key, to Key Vault;
+3. writes each service's settings, Redis login and the internal signing key to Key Vault;
 4. installs cert-manager, with the internal CA from Key Vault as its issuer;
 5. deploys the Collector for Application Insights, and managed Prometheus's scrape job;
-6. runs a Job, as PostgreSQL's Entra administrator, that gives each service its database and login;
-7. runs each service's migrations, signed in as the service, then deploys the services.
+6. deploys Redis, Qdrant and etcd;
+7. runs a Job, as PostgreSQL's Entra administrator, that gives each service its database and login;
+8. deploys Keycloak and seeds its realm, which writes the Identity Service's client secrets;
+9. runs each service's migrations, signed in as the service, then deploys the services. The
+   migrations wait for step 8: each Job mounts its service's SecretProviderClass, and a name
+   missing from Key Vault fails the mount.
 
 Every step is safe to repeat.
 """
@@ -515,12 +518,6 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     apply(context, [account])
     try:
         run_migrations.run_job(yaml.safe_dump(job), context=context)
-        for workload in DATABASE_WORKLOADS:
-            path = source(workload) / "deploy"
-            manifest = migration_job(
-                path / "migrate-job.yaml", image_reference(registry, workload, tag), workload
-            )
-            run_migrations.run_job(yaml.safe_dump(manifest), context=context)
     except run_migrations.MigrationError as error:
         raise AzureError(str(error)) from error
     print("Deploying Keycloak, signed in to PostgreSQL by its Entra identity")
@@ -535,6 +532,18 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     print("Seeding Keycloak's realm: tenants, clients and demo users")
     azure_services.seed_realm(vault, context, f"https://{outputs['gatewayFqdn']}")
     azure_services.write_mounted_secrets(vault, lambda documents: apply(context, documents))
+    # After the seed: a Job mounts its service's whole SecretProviderClass, and the Identity
+    # Service's names the client secrets the seed writes. A missing one fails the mount.
+    print("Running each service's migrations, signed in as the service")
+    try:
+        for workload in DATABASE_WORKLOADS:
+            path = source(workload) / "deploy"
+            manifest = migration_job(
+                path / "migrate-job.yaml", image_reference(registry, workload, tag), workload
+            )
+            run_migrations.run_job(yaml.safe_dump(manifest), context=context)
+    except run_migrations.MigrationError as error:
+        raise AzureError(str(error)) from error
     print(f"Deploying {len(WORKLOADS)} services")
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():

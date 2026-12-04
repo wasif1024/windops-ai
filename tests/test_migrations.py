@@ -129,3 +129,25 @@ def test_jobs_are_found_in_a_fixed_order(tmp_path: Path) -> None:
         create_service(name, tmp_path)
     names = [path.parts[-3] for path in job_manifests(tmp_path)]
     assert names == ["alarm-service", "telemetry-service"]
+
+
+def test_a_job_whose_container_never_started_reports_its_pods_warnings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    from scripts.setup import run_migrations
+
+    answers = {
+        "logs": "",
+        "events": "windops-identity-migrate-x7k2p   FailedMount   secret not found in Key Vault\n"
+        "windops-other-migrate-abcde      BackOff       unrelated\n",
+    }
+
+    def kubectl(*arguments: str, **_: object) -> subprocess.CompletedProcess[str]:
+        out = answers.get(arguments[0]) or answers.get(arguments[1], "")
+        return subprocess.CompletedProcess(arguments, 0, out, "")
+
+    monkeypatch.setattr(run_migrations, "_kubectl", kubectl)
+    why = run_migrations._why("windops-identity-migrate", "windops-system", None)
+    assert "FailedMount" in why and "unrelated" not in why

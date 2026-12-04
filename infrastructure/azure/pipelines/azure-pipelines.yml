@@ -26,6 +26,7 @@ trigger:
       - scripts/setup/azure_services.py
       - scripts/setup/azure_realm.py
       - scripts/setup/identity_seed.py
+      - scripts/setup/run_migrations.py
       - scripts/generate/azure_foundation.py
       # The stores Azure runs from the local manifests (M15).
       - infrastructure/data/redis
