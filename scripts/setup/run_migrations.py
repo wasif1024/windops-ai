@@ -51,6 +51,24 @@ def job_state(name: str, namespace: str, context: str | None = None) -> str | No
     return None
 
 
+def _why(name: str, namespace: str, context: str | None) -> str:
+    """The Job's last log lines; or, if its container never started, its pod's warnings."""
+    logs = _kubectl(
+        "logs", f"job/{name}", f"--namespace={namespace}", "--tail=20", context=context
+    ).stdout
+    if logs.strip():
+        return f"Its last log lines:\n{logs}"
+    events = _kubectl(
+        "get", "events", f"--namespace={namespace}", "--field-selector=type=Warning",
+        "--sort-by=.lastTimestamp", "--output=custom-columns=OBJECT:.involvedObject.name,"
+        "REASON:.reason,MESSAGE:.message", context=context,
+    ).stdout  # fmt: skip
+    warnings = [line for line in events.splitlines() if line.startswith(name)][-10:]
+    return "Its container wrote nothing. Its pod's warnings:\n" + (
+        "\n".join(warnings) or "none recorded"
+    )
+
+
 def run_job(
     manifest: str, *, timeout_seconds: float = TIMEOUT_SECONDS, context: str | None = None
 ) -> None:
@@ -76,10 +94,7 @@ def run_job(
             print(f"{name} finished")
             return
         if state == "Failed":
-            logs = _kubectl(
-                "logs", f"job/{name}", f"--namespace={namespace}", "--tail=20", context=context
-            )
-            raise MigrationError(f"{name} failed. Its last log lines:\n{logs.stdout}")
+            raise MigrationError(f"{name} failed. {_why(name, namespace, context)}")
         time.sleep(1)
     raise MigrationError(f"{name} did not finish within {timeout_seconds} seconds")
 

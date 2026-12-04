@@ -105,3 +105,15 @@ def test_the_clients_secrets_reach_key_vault_after_the_internal_ca_is_dropped(
     client = [(name, ca) for name, ca in written if name in azure_services.SEEDED]
     assert len(client) == len(azure_services.SEEDED)
     assert all(ca is None for _, ca in client)
+
+
+def test_migrations_run_after_the_seed_writes_the_identity_services_secrets() -> None:
+    """A migration Job mounts its service's whole SecretProviderClass; a missing name fails it."""
+    source = (azure_services.REPOSITORY / "scripts/setup/azure_platform.py").read_text()
+    start = source.index("def deploy_platform(")
+    deploy = source[start : source.index("# ---", start)]
+    migrations = deploy.index("for workload in DATABASE_WORKLOADS:")
+    assert deploy.index("seed_realm(") < migrations < deploy.index("apply(context, services)")
+    assert deploy.index("run_migrations.run_job(yaml.safe_dump(job)") < deploy.index(
+        "deploy_keycloak("
+    )
