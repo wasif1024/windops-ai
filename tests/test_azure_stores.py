@@ -91,7 +91,7 @@ def test_the_stores_deploy_after_cert_manager_and_before_the_services() -> None:
         )
     ]
     assert deploy.index("install_cert_manager(") < deploy.index("deploy_stores(")
-    assert deploy.index("deploy_stores(") < deploy.index('print("Deploying the services")')
+    assert deploy.index("deploy_stores(") < deploy.index("apply(context, services)")
     prove = source[source.index("def prove_platform(") :]
     assert "prove_stores(" in prove
 

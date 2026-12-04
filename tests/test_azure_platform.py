@@ -8,9 +8,11 @@ from typing import Any
 import pytest
 import yaml
 
-from scripts.setup import azure_deploy, azure_platform
+from scripts.setup import azure_deploy, azure_platform, azure_services, azure_stores
 from scripts.setup.azure_platform import (
     DATABASE_WORKLOADS,
+    LATER,
+    OVERLAY,
     SIGNING_KEY,
     WORKLOADS,
     ca_secret,
@@ -19,8 +21,11 @@ from scripts.setup.azure_platform import (
     monitoring_documents,
     needed_secrets,
     postgres_documents,
+    provided_elsewhere,
+    rendered,
     service_documents,
     settings_data,
+    source,
     vault_values,
 )
 
@@ -63,16 +68,36 @@ def deployments(documents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {d["metadata"]["name"]: d for d in documents if d["kind"] == "Deployment"}
 
 
-def test_it_deploys_the_services_that_need_no_keycloak_redis_or_etcd(services: Any) -> None:
+def test_it_deploys_every_service_but_the_way_in_the_console_and_the_simulator(
+    services: Any,
+) -> None:
+    """Step 3: every workload of the azure overlay, but what comes with the public address."""
     assert set(deployments(services)) == set(WORKLOADS)
+    overlay = {d["metadata"]["name"] for d in rendered(OVERLAY) if d["kind"] == "Deployment"}
+    assert set(WORKLOADS) == overlay - LATER
+    assert {"windops-gateway", "windops-frontend", "windops-simulator"} == LATER
+    # Each one with a database has its migrations, and is built from its own directory.
+    for workload in WORKLOADS:
+        assert (source(workload) / "Dockerfile").is_file(), workload
     assert set(DATABASE_WORKLOADS) == {
-        "windops-asset", "windops-audit", "windops-authorization", "windops-tenant",
+        w for w in WORKLOADS
+        if f"name: {w}-database" in (source(w) / "deploy" / "deployment.yaml").read_text()
     }  # fmt: skip
+    assert {"windops-asset", "windops-telemetry", "windops-agent-runtime"} <= set(
+        DATABASE_WORKLOADS
+    )
+    for workload in DATABASE_WORKLOADS:
+        assert (source(workload) / "deploy" / "migrate-job.yaml").is_file(), workload
     # Each one has its service account for Workload ID, and its SecretProviderClass.
-    for kind in ("ServiceAccount", "SecretProviderClass", "Certificate", "ConfigMap"):
-        names = {d["metadata"]["name"].removesuffix("-tls").removesuffix("-config")
-                 for d in services if d["kind"] == kind}  # fmt: skip
+    for kind in ("ServiceAccount", "SecretProviderClass"):
+        names = {d["metadata"]["name"] for d in services if d["kind"] == kind}
         assert names == set(WORKLOADS), kind
+
+
+def test_mcp_servers_are_built_from_their_own_directories() -> None:
+    assert source("windops-mcp-tavily") == ROOT / "mcp-servers" / "tavily-mcp"
+    assert source("windops-agent-sandbox-adapter") == ROOT / "services" / "agent-sandbox-adapter"
+    assert source("windops-asset") == ROOT / "services" / "asset-service"
 
 
 def test_every_placeholder_is_filled_and_images_come_from_the_registry(
@@ -97,7 +122,12 @@ def test_key_vault_holds_every_secret_the_services_read_and_no_password(
     services: Any, outputs: dict[str, Any]
 ) -> None:
     values = vault_values(outputs)
-    assert needed_secrets(services) == set(values) | {SIGNING_KEY}
+    elsewhere = {name for name in needed_secrets(services) if provided_elsewhere(name)}
+    assert needed_secrets(services) == set(values) | {SIGNING_KEY} | elsewhere
+    # The caches' logins and the Identity Service's client come from their own steps.
+    caches = set(azure_services.cache_values(json.loads(azure_stores.new_redis_passwords())))
+    assert {n for n in elsewhere if "-cache--" in n} <= caches
+    assert {n for n in elsewhere if "-cache--" not in n} == azure_services.SEEDED
     assert values["windops-audit-database--username"] == "id-windops-audit"
     assert values["windops-audit-database--database"] == "windops_audit"
     assert values["windops-audit-database--host"] == outputs["postgresHost"]

@@ -10,7 +10,7 @@ import json
 import secrets
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -615,8 +615,14 @@ def ensure_member(api: httpx.Client, organization_id: str, user_id: str) -> None
 
 
 def seed(
-    base: str, admin_password: str, demo_passwords: dict[str, str], stored: dict[str, str]
+    base: str,
+    admin_password: str,
+    demo_passwords: dict[str, str],
+    stored: dict[str, str],
+    store_client: Callable[[str, str], None] | None = None,
 ) -> None:
+    """Seed the realm. `store_client` keeps the Identity Service's client secrets: the cluster's
+    Secret locally, Key Vault on Azure (M15)."""
     with admin_client(base, admin_password) as api:
         ensure_realm(api)
         ensure_login_flow(api)
@@ -648,7 +654,9 @@ def seed(
             required_actions=ADMIN_REQUIRED_ACTIONS,
         )
         ensure_member(api, platform_id, platform_admin)
-        store_identity_client(ensure_identity_client(api), ensure_exchange_client(api))
+        (store_client or store_identity_client)(
+            ensure_identity_client(api), ensure_exchange_client(api)
+        )
 
 
 def missing_demo_passwords(existing: dict[str, str]) -> dict[str, str]:

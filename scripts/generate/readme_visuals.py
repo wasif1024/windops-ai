@@ -815,30 +815,50 @@ PIPELINE_STAGES = (
     ("Prove", "make azure-prove", "rule"),
     ("Remove compute", "always, even on failure", "service"),
 )
-# Each namespace's workloads on AKS: (name, deployment, in the pipeline's deploy now). The ones
-# deployed now are scripts/setup/azure_platform.py's WORKLOADS, which a test holds them to.
-AKS_NAMESPACES = (
-    ("windops-system", (
-        ("Authorization", "windops-authorization", True),
-        ("Tenant", "windops-tenant", True),
-        ("APISIX gateway", "windops-gateway", False),
-        ("Keycloak", "windops-keycloak", False),
-    )),
-    ("windops-application", (
-        ("Asset", "windops-asset", True),
-        ("Audit", "windops-audit", True),
-        ("Sample caller", "windops-sample-caller", True),
-        ("Sample responder", "windops-sample-responder", True),
-    )),
-    ("windops-data", (
-        ("Database setup", "windops-postgres-provision", True),
-        ("Redis", "windops-redis", False),
-        ("Qdrant", "windops-qdrant", False),
-    )),
-    ("windops-observability", (
-        ("Collector", "windops-otel-collector", True),
-    )),
-)  # fmt: skip
+# Each namespace's workloads on AKS: (name, deployment, in the pipeline's deploy now). Made from
+# scripts/setup/azure_platform.py's WORKLOADS and the steps before them, so it cannot drift.
+AZURE_LABELS = {
+    "windops-web-bff": "Web BFF", "windops-mcp-windops": "WindOps MCP",
+    "windops-mcp-documentation": "Docs MCP", "windops-mcp-tavily": "Tavily MCP",
+    "windops-mcp-weather": "Weather MCP", "windops-gateway": "APISIX gateway",
+    "windops-frontend": "React frontend", "windops-postgres-provision": "Database setup",
+    "windops-otel-collector": "Collector", "windops-etcd": "Gateway etcd",
+    "windops-agent-sandbox-adapter": "Sandbox Adapter",
+}  # fmt: skip
+
+
+def azure_label(workload: str) -> str:
+    return AZURE_LABELS.get(workload) or workload.removeprefix("windops-").replace("-", " ").title()
+
+
+def aks_namespaces() -> tuple[tuple[str, tuple[tuple[str, str, bool], ...]], ...]:
+    from scripts.setup.azure_platform import LATER, OVERLAY, WORKLOADS, rendered
+
+    namespaces = {
+        d["metadata"]["name"]: d["metadata"]["namespace"]
+        for d in rendered(OVERLAY) if d["kind"] == "Deployment"
+    }  # fmt: skip
+    # What the earlier steps deploy beside the services: the stores, Keycloak, the database
+    # setup Job and the Collector (ADR 0058, ADR 0059).
+    platform = {
+        "windops-keycloak": "windops-system", "windops-etcd": "windops-system",
+        "windops-postgres-provision": "windops-data", "windops-redis": "windops-data",
+        "windops-qdrant": "windops-data", "windops-otel-collector": "windops-observability",
+    }  # fmt: skip
+    deployed = {**{w: namespaces[w] for w in WORKLOADS}, **platform}
+    later = {w: namespaces[w] for w in sorted(LATER)}
+    order = ("windops-system", "windops-application", "windops-mcp", "windops-data",
+             "windops-observability")  # fmt: skip
+    return tuple(
+        (namespace, tuple(
+            [(azure_label(w), w, True) for w in sorted(deployed) if deployed[w] == namespace]
+            + [(azure_label(w), w, False) for w in sorted(later) if later[w] == namespace]
+        ))
+        for namespace in order
+    )  # fmt: skip
+
+
+AKS_NAMESPACES = aks_namespaces()
 AKS_ADD_ONS = (
     "Workload ID webhook, Key Vault CSI driver, managed Prometheus agent, Defender, Azure Policy, "
     "Image Cleaner, and our cert-manager issuing from the CA in Key Vault"
@@ -1032,7 +1052,9 @@ def draw_azure_costs(c: Canvas, x0: float, top: float, x1: float) -> float:
 
 
 def build_azure_architecture() -> None:
-    c = Canvas(1600, 1200)
+    # Tall enough for every namespace's workloads, however many the pipeline deploys.
+    namespaces_height = sum(namespace_height(w) + 8 for _, w in AKS_NAMESPACES)
+    c = Canvas(1600, max(1200, int(namespaces_height) + 700))
     c.text(40, 40, "WindOps AI on Azure: the staging deployment", 28, True)
     c.text(
         40, 74,

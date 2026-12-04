@@ -101,7 +101,7 @@ def test_keycloak_deploys_after_its_login_exists_and_before_the_services() -> No
     assert deploy.index("run_migrations.run_job(yaml.safe_dump(job)") < deploy.index(
         "deploy_keycloak("
     )
-    assert deploy.index("deploy_keycloak(") < deploy.index('print("Deploying the services")')
+    assert deploy.index("deploy_keycloak(") < deploy.index("apply(context, services)")
     assert "prove_keycloak(" in source[source.index("def prove_platform(") :]
 
 
