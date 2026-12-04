@@ -18,6 +18,7 @@ trigger:
     include:
       - infrastructure/azure
       - infrastructure/kubernetes/overlays/azure
+      - infrastructure/kubernetes/overlays/azure-network
       - infrastructure/monitoring/azure
       - scripts/setup/azure_deploy.py
       - scripts/setup/azure_platform.py

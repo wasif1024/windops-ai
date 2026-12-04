@@ -49,6 +49,8 @@ from scripts.setup.azure_deploy import CA_SECRET, AzureError, az, az_json, start
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 OVERLAY = REPOSITORY / "infrastructure" / "kubernetes" / "overlays" / "azure"
+# Default-deny in every namespace, then only the calls each workload makes (ADR 0061).
+NETWORK = REPOSITORY / "infrastructure" / "kubernetes" / "overlays" / "azure-network"
 MONITORING = REPOSITORY / "infrastructure" / "monitoring" / "azure"
 SECURITY = REPOSITORY / "infrastructure" / "security"
 # The services this deploys: each needs only PostgreSQL, Service Bus, Key Vault and mutual TLS.
@@ -509,6 +511,9 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     write_vault(vault, services, outputs)
     azure_services.write_cache_logins(vault, needed_secrets(services))
     apply(context, [d for d in services if d["kind"] == "Namespace"])
+    # Before anything runs in them, so every step below runs as it will be used.
+    print("Applying the network policies: default-deny, then only the calls each workload makes")
+    apply(context, rendered(NETWORK))
     apply(context, settings_maps(outputs, tag))
     print("Installing cert-manager, with the internal CA from Key Vault")
     install_cert_manager(context, vault)
@@ -688,6 +693,51 @@ def prove_realm(context: str, issuer: str, ca: str) -> None:
         forward.terminate()
 
 
+# Connects, or says why not, from inside a pod: the network policy is what decides.
+CONNECT = """
+import socket, sys
+try:
+    socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=8).close()
+    print("connected")
+except OSError as error:
+    print(type(error).__name__)
+"""
+
+
+def reaches(context: str, namespace: str, deployment: str, host: str, port: int) -> bool:
+    answer = kubectl(context, "exec", f"deployment/{deployment}", f"--namespace={namespace}",
+                     "--", "python", "-c", CONNECT, host, str(port))  # fmt: skip
+    return answer.strip() == "connected"
+
+
+def prove_network(context: str) -> None:
+    """Default-deny holds, a named endpoint is reachable only by its workload, and nothing else."""
+    from scripts.generate.network_policies import NAMESPACES
+
+    for namespace in NAMESPACES:
+        kubectl(context, "get", "networkpolicy", "windops-default-deny", f"--namespace={namespace}")
+    check(True, f"Every namespace denies by default ({len(NAMESPACES)} namespaces)")
+    application = "windops-application"
+    check(
+        reaches(context, application, "windops-agent-runtime", "api.anthropic.com", 443),
+        "The Agent Runtime reaches the Claude API, its named endpoint, by DNS name",
+    )
+    check(
+        not reaches(context, application, "windops-sample-caller", "api.anthropic.com", 443),
+        "The sample caller, which names no endpoint, cannot reach the Claude API",
+    )
+    check(
+        not reaches(
+            context,
+            application,
+            "windops-sample-caller",
+            "windops-redis.windops-data.svc.cluster.local",
+            6379,
+        ),
+        "The sample caller, which uses no cache, cannot reach Redis",
+    )
+
+
 def prove_platform(outputs: dict[str, Any], context: str) -> None:
     """The services run on Azure with no stored password, and their telemetry reaches Azure."""
     registry, tag = outputs["registryName"], image_tag()
@@ -727,3 +777,4 @@ def prove_platform(outputs: dict[str, Any], context: str) -> None:
         free_port(), ca,
     )  # fmt: skip
     prove_realm(context, f"https://{outputs['gatewayFqdn']}/auth/realms/windops", ca)
+    prove_network(context)

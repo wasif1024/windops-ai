@@ -51,7 +51,7 @@ rg-windops-data      exists the whole time: about $20 a month
 ├── Managed identities one per workload, federated to its Kubernetes service account
 └── Budget             $100 a month, with alerts
 
-rg-windops-compute   exists only while the platform runs: about $1.20 an hour
+rg-windops-compute   exists only while the platform runs: about $1.25 an hour
 ├── AKS                aks-windops-dev, Free tier, Azure CNI Overlay powered by Cilium
 │   ├── system pool    1 × Standard_D2ds_v4
 │   └── user pool      1 × Standard_D4ds_v4, autoscaling to 2
@@ -73,7 +73,7 @@ rg-windops-compute   exists only while the platform runs: about $1.20 an hour
 | Network, identities and budget | The network, security groups, managed identities, Workload ID and Cost Management have no charge | $0 |
 | **Total** | | **$19.76** |
 
-### Compute resource group: about $1.20 an hour, only while it runs
+### Compute resource group: about $1.25 an hour, only while it runs
 
 | Resource | Size and settings | Per hour |
 | --- | --- | --- |
@@ -86,7 +86,8 @@ rg-windops-compute   exists only while the platform runs: about $1.20 an hour
 | Defender for Containers | 6 vCores at $0.0094 each | $0.056 |
 | Managed Prometheus | About 10,000 series every 30 seconds, at $0.11 per 10 million samples | $0.015 |
 | Managed Grafana | Standard, one instance. Azure offers only Standard here: the Essential SKU is not available. Each user who signs in that month adds $6 | $0.043 |
-| **Total** | | **$1.203** |
+| Advanced Container Networking Services | Security only, for the network policies' rules by DNS name ([ADR 0061](adr/0061-network-policies-on-aks.md)): $0.025 a node, on 2 nodes (3 if the autoscaler adds one). Added 2026-12-04 | $0.050 |
+| **Total** | | **$1.253** |
 
 The two disks Qdrant and the APISIX etcd store use (5 and 1 GiB, on Standard SSD) cost under $0.01 an hour. They
 are deleted with the cluster, and both are reseeded on start. On Azure, NATS, the PostgreSQL pod and the six
@@ -98,14 +99,14 @@ monitoring pods are not deployed.
 | --- | --- | --- |
 | **Idle** | The data resource group only, between demos | **about $20** |
 | **Proof run (recommended)** | The pipeline deploys staging and its services, proves them and removes the compute: about two hours | **about $2.50 a run, plus $20** |
-| Demo | The compute for about 60 hours a month, such as 15 sessions of 4 hours, and one Grafana user | **about $98** |
-| Always on, gateway for demos | The cluster and database all month, App Gateway for 60 hours, and about 15 GB of logs | about $615 |
-| Always on | Everything all month | about $938 |
+| Demo | The compute for about 60 hours a month, such as 15 sessions of 4 hours, and one Grafana user | **about $101** |
+| Always on, gateway for demos | The cluster and database all month, App Gateway for 60 hours, and about 15 GB of logs | about $650 |
+| Always on | Everything all month | about $975 |
 | Live, later (Phase 15) | Production grade, as below | about $1,800 |
 
 The proof run is what M4A.6 asks to approve: the Azure DevOps pipeline deploys the `staging` environment, proves
 it, and removes the compute, so vCPUs run only for those two hours ([docs/azure-devops.md](azure-devops.md)). A live demo
-keeps the compute for its length, at $1.20 an hour. The $100 budget leaves room for a busy month, and its alerts warn
+keeps the compute for its length, at $1.25 an hour. The $100 budget leaves room for a busy month, and its alerts warn
 long before then.
 
 Managed Grafana is in the compute group, so it exists only while the platform runs. Azure offers it only as
@@ -121,7 +122,7 @@ others say what they will do and ask first. They sign in with your `az login` se
 
 | Command | What it does | Then costs | Back in |
 | --- | --- | --- | --- |
-| `make azure-up` | Creates or updates the data group, makes the two certificates once, then creates the compute group | $1.20 an hour | about 20 minutes |
+| `make azure-up` | Creates or updates the data group, makes the two certificates once, then creates the compute group | $1.25 an hour | about 20 minutes |
 | `make azure-platform` | Deploys the services onto the cluster: images, Key Vault values, cert-manager, the Collector, databases, migrations | no more | about 25 minutes |
 | `make azure-down` | Deletes the compute group and stops PostgreSQL. Data, images and secrets stay | about $20 a month | `make azure-up` |
 | `make azure-destroy` | Deletes both groups, after asking to confirm by typing the name | $0 | rebuilds from scratch |

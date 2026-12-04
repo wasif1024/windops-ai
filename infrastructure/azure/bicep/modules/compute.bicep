@@ -84,6 +84,14 @@ resource cluster 'Microsoft.ContainerService/managedClusters@2025-05-01' = {
       networkPluginMode: 'overlay'
       networkDataplane: 'cilium'
       networkPolicy: 'cilium'
+      // Advanced Container Networking Services' security: Cilium's rules by DNS name, which the
+      // network policies use for each workload's endpoints outside the cluster (ADR 0061). Its
+      // flow logs and metrics are not needed, so observability stays off.
+      advancedNetworking: {
+        enabled: true
+        observability: { enabled: false }
+        security: { enabled: true }
+      }
       podCidr: '192.168.0.0/16'
       serviceCidr: '10.0.0.0/16'
       dnsServiceIP: '10.0.0.10'

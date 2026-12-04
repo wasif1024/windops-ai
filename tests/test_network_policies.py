@@ -194,3 +194,146 @@ def test_the_overlays_deploy_the_policies(overlay: str) -> None:
     kinds = [d["kind"] for d in yaml.safe_load_all(out) if d]
     assert kinds.count("NetworkPolicy") == len(NAMESPACES)
     assert "CiliumNetworkPolicy" in kinds
+
+
+# ---- On AKS (ADR 0061) ------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def azure_policies() -> list[dict[str, Any]]:
+    from scripts.generate.network_policies import AZURE_OUTPUT
+
+    return [
+        d
+        for namespace in NAMESPACES
+        for d in yaml.safe_load_all((AZURE_OUTPUT / f"{namespace}.yaml").read_text())
+        if d
+    ]
+
+
+def test_the_azure_policies_are_up_to_date() -> None:
+    """When this fails, run: make network-policies"""
+    from scripts.generate.network_policies import AZURE_OUTPUT
+
+    for path, text in generate(azure=True).items():
+        assert (AZURE_OUTPUT / path).read_text() == text, path
+
+
+def test_every_workload_on_aks_has_a_policy_and_no_local_one_does(
+    azure_policies: list[dict[str, Any]],
+) -> None:
+    from scripts.generate.network_policies import LOCAL_ONLY
+    from scripts.setup import azure_platform
+
+    covered = {name for _, name in cilium(azure_policies)}
+    on_aks = set(azure_platform.WORKLOADS) | azure_platform.LATER | {
+        "windops-keycloak", "windops-redis", "windops-qdrant", "windops-etcd",
+        "windops-otel-collector", "windops-postgres-provision",
+    }  # fmt: skip
+    assert on_aks <= covered, sorted(on_aks - covered)
+    assert not covered & LOCAL_ONLY
+    named = {
+        selector["matchLabels"].get(NAME)
+        for p in azure_policies
+        for rule in p["spec"].get("egress", []) + p["spec"].get("ingress", [])
+        for selector in rule.get("toEndpoints", []) + rule.get("fromEndpoints", [])
+    }
+    assert not named & LOCAL_ONLY, sorted(named & LOCAL_ONLY)
+
+
+def test_postgresqls_subnet_is_the_one_bicep_delegates() -> None:
+    from scripts.generate.network_policies import POSTGRES_SUBNET
+
+    bicep = (ROOT / "infrastructure/azure/bicep/modules/data.bicep").read_text()
+    subnet = re.search(r"name: 'snet-postgres'\s+properties: \{\s+addressPrefix: '([^']+)'", bicep)
+    assert subnet and subnet[1] == POSTGRES_SUBNET
+
+
+def test_on_aks_only_named_endpoints_and_postgresql_are_reached_outside_the_cluster(
+    azure_policies: list[dict[str, Any]],
+) -> None:
+    """EGR-001 on Azure: DNS names, and one address range, PostgreSQL's private subnet."""
+    from scripts.generate.network_policies import (
+        APPLICATION_INSIGHTS,
+        ENTRA,
+        POSTGRES_SUBNET,
+        SERVICE_BUS,
+    )
+
+    allowed = {n for e in EXTERNAL.values() for x in e for n in (*x.names, *x.patterns)} | {
+        n for x in (ENTRA, SERVICE_BUS, APPLICATION_INSIGHTS) for n in (*x.names, *x.patterns)
+    }
+    for policy in azure_policies:
+        for rule in policy.get("spec", {}).get("egress", []):
+            assert rule.get("toCIDR", [POSTGRES_SUBNET]) == [POSTGRES_SUBNET]
+            assert "toCIDRSet" not in rule
+            assert not set(rule.get("toEntities", [])) & {"world", "all"}, policy["metadata"]
+            for fqdn in rule.get("toFQDNs", []):
+                assert (fqdn.get("matchName") or fqdn["matchPattern"]) in allowed
+
+
+def test_on_aks_each_store_user_reaches_its_azure_service_and_signs_in(
+    azure_policies: list[dict[str, Any]],
+) -> None:
+    from scripts.generate.network_policies import POSTGRES, POSTGRES_SUBNET, calls
+
+    workloads = all_workloads()
+    made = calls(workloads)
+    policies = cilium(azure_policies)
+    for workload in workloads:
+        policy = policies.get((workload.namespace, workload.name))
+        if policy is None:
+            continue
+        egress = policy["spec"].get("egress", [])
+        cidrs = {c for rule in egress for c in rule.get("toCIDR", [])}
+        names = {
+            f.get("matchName") or f["matchPattern"]
+            for rule in egress
+            for f in rule.get("toFQDNs", [])
+        }
+        local = {peer.name for peer in made[workload.name]}
+        assert (POSTGRES_SUBNET in cidrs) == (POSTGRES in local), workload.name
+        assert ("*.servicebus.windows.net" in names) == ("windops-nats" in local), workload.name
+        signs_in = POSTGRES in local or "windops-nats" in local
+        assert ("login.microsoftonline.com" in names) == signs_in, workload.name
+
+
+def test_on_aks_jobs_reach_only_postgresql_and_entra(azure_policies: list[dict[str, Any]]) -> None:
+    from scripts.generate.network_policies import POSTGRES_SUBNET
+
+    names = ("windops-migrations", "windops-postgres-provision")
+    jobs = [p for p in azure_policies if p["metadata"]["name"] in names]
+    assert len(jobs) == 3  # Migrations in two namespaces, and the provisioning Job.
+    for job in jobs:
+        cidr, entra = job["spec"]["egress"]
+        assert cidr["toCIDR"] == [POSTGRES_SUBNET]
+        assert entra["toFQDNs"] == [{"matchName": "login.microsoftonline.com"}]
+
+
+def test_aks_has_the_networking_that_rules_by_dns_name_need() -> None:
+    compute = (ROOT / "infrastructure/azure/bicep/modules/compute.bicep").read_text()
+    networking = compute[compute.index("advancedNetworking:") :]
+    networking = networking[: networking.index("\n      }\n")]
+    assert "security: { enabled: true }" in networking
+    assert "networkPolicy: 'cilium'" in compute
+
+
+def test_the_azure_deployment_applies_the_policies_first_and_proves_them() -> None:
+    source = (ROOT / "scripts/setup/azure_platform.py").read_text()
+    start = source.index("def deploy_platform(")
+    deploy = source[start : source.index("# ---", start)]
+    network = deploy.index("apply(context, rendered(NETWORK))")
+    assert deploy.index('d["kind"] == "Namespace"') < network < deploy.index("deploy_stores(")
+    assert "prove_network(context)" in source[source.index("def prove_platform(") :]
+    pipeline = (ROOT / "infrastructure/azure/pipelines/azure-pipelines.yml").read_text()
+    assert "infrastructure/kubernetes/overlays/azure-network" in pipeline
+
+
+def test_a_connection_is_counted_only_when_it_is_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.setup import azure_platform
+
+    answers = iter(["connected\n", "TimeoutError\n", "ConnectionRefusedError\n"])
+    monkeypatch.setattr(azure_platform, "kubectl", lambda *_: next(answers))
+    assert azure_platform.reaches("ctx", "ns", "d", "api.anthropic.com", 443)
+    assert not azure_platform.reaches("ctx", "ns", "d", "api.anthropic.com", 443)
+    assert not azure_platform.reaches("ctx", "ns", "d", "windops-redis", 6379)
