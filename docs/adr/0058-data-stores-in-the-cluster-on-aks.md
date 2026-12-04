@@ -25,7 +25,7 @@ stays.
 - `windops-qdrant-api-key`: the key Qdrant and the Knowledge Service share.
 
 The deploy writes the Kubernetes Secrets the stores read from them, as it already does for the internal CA. Values
-reach `az` in a file, never on a command line. A service added later without a stored password stops the deploy,
+reach `az` on standard input, never on a command line or on disk. A service added later without a stored password stops the deploy,
 which names it, rather than changing every password.
 
 **Prove checks each store:** Redis answers PING over TLS and refuses a wrong password; Qdrant answers over TLS with
