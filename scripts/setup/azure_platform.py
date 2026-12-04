@@ -41,7 +41,7 @@ from typing import Any
 import yaml
 
 from scripts.lib import settings
-from scripts.setup import run_migrations
+from scripts.setup import azure_stores, run_migrations
 from scripts.setup.azure_deploy import CA_SECRET, AzureError, az, az_json, start_postgres
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -459,6 +459,13 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     install_cert_manager(context, vault)
     print("Deploying the Collector for Application Insights")
     apply(context, monitoring_documents(outputs))
+    print("Deploying Redis, Qdrant and the gateway's etcd, with their credentials from Key Vault")
+    azure_stores.deploy_stores(
+        vault,
+        lambda *arguments: kubectl(context, *arguments),
+        lambda documents: apply(context, documents),
+        rendered,
+    )
     # The service accounts and SecretProviderClasses first: the Jobs sign in with them.
     apply(context, [d for d in services if d["kind"] in ("ServiceAccount", "SecretProviderClass")])
     print("Giving each service its database and Entra login")
@@ -611,3 +618,7 @@ def prove_platform(outputs: dict[str, Any], context: str) -> None:
     )
     count = traces_arrive(outputs)
     check(count > 0, f"Application Insights has the echo's trace ({count} requests)")
+    azure_stores.prove_stores(
+        outputs["keyVaultName"], context, lambda *arguments: kubectl(context, *arguments), check,
+        free_port(),
+    )  # fmt: skip

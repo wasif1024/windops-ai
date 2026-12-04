@@ -21,7 +21,12 @@ trigger:
       - infrastructure/monitoring/azure
       - scripts/setup/azure_deploy.py
       - scripts/setup/azure_platform.py
+      - scripts/setup/azure_stores.py
       - scripts/generate/azure_foundation.py
+      # The stores Azure runs from the local manifests (M15).
+      - infrastructure/data/redis
+      - infrastructure/data/qdrant
+      - infrastructure/gateway/etcd
 
 # Pull requests are GitHub Actions' to check.
 pr: none
@@ -57,7 +62,7 @@ stages:
           - job: validate
             steps:
               - template: templates/setup.yml
-              - script: uv run pytest -q tests/test_azure_foundation.py tests/test_azure_overlay.py tests/test_azure_monitoring.py tests/test_azure_platform.py shared/migrations/tests/test_provision.py
+              - script: uv run pytest -q tests/test_azure_foundation.py tests/test_azure_overlay.py tests/test_azure_monitoring.py tests/test_azure_platform.py tests/test_azure_stores.py shared/migrations/tests/test_provision.py
                 displayName: The Azure files are made from the code, and keep the plan's settings
               - task: AzureCLI@2
                 displayName: What would change (creates nothing)
