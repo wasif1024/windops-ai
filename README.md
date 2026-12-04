@@ -284,7 +284,7 @@ The [implementation tracker](docs/phases/README.md) lists every phase and module
 | [Observability](docs/observability.md), [runbooks](docs/runbooks/README.md) | Dashboards and alerts, and what to do for each alert |
 | [Deployment](docs/deployment.md), [backup and restore](docs/backup-and-restore.md) | Running on Kubernetes, and recovering data |
 | [Azure plan](docs/azure-plan.md), [Azure DevOps](docs/azure-devops.md) | Every Azure resource and its price, and the deployment pipeline |
-| [Architecture decision records](docs/adr/README.md) | 58 decisions, and why each was made |
+| [Architecture decision records](docs/adr/README.md) | 59 decisions, and why each was made |
 | [Coding standards](docs/coding-standards.md) | Naming, commits, pull requests and merge rules |
 
 ## Repository layout

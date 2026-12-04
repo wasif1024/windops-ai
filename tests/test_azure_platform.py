@@ -119,7 +119,10 @@ def test_the_database_job_runs_as_postgres_entra_administrator(outputs: dict[str
     assert command[command.index("--admin") + 1] == "id-windops-postgres-admin"
     roles = [command[i + 1] for i, item in enumerate(command) if item == "--role"]
     principals = {item["name"]: item["principalId"] for item in outputs["workloadClientIds"]}
-    assert roles == [f"id-{w}={principals[w]}={w.replace('-', '_')}" for w in DATABASE_WORKLOADS]
+    services = [f"id-{w}={principals[w]}={w.replace('-', '_')}" for w in DATABASE_WORKLOADS]
+    # And Keycloak's (ADR 0059).
+    keycloak = f"id-windops-keycloak={principals['windops-keycloak']}=windops_keycloak"
+    assert roles == [*services, keycloak]
     assert "env" not in template["spec"]["containers"][0]  # no password, a token
 
 

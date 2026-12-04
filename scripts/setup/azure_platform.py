@@ -41,7 +41,7 @@ from typing import Any
 import yaml
 
 from scripts.lib import settings
-from scripts.setup import azure_stores, run_migrations
+from scripts.setup import azure_keycloak, azure_stores, run_migrations
 from scripts.setup.azure_deploy import CA_SECRET, AzureError, az, az_json, start_postgres
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -337,6 +337,8 @@ def postgres_documents(outputs: dict[str, Any], image: str) -> list[dict[str, An
         f"{principal_name(workload)}={principals[workload]}={database_name(workload)}"
         for workload in DATABASE_WORKLOADS
     ]
+    # Keycloak's database and Entra login, which its JDBC plugin signs in as (ADR 0059).
+    roles.append(azure_keycloak.database_role(principals[azure_keycloak.NAME]))
     command = [
         "python", "-m", "windops_migrations", "provision-entra",
         "--host", outputs["postgresHost"], "--admin", f"id-{POSTGRES_ADMIN}",
@@ -450,6 +452,7 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     registry, vault, tag = outputs["registryName"], outputs["keyVaultName"], image_tag()
     start_postgres(config)
     push_images(registry, tag)
+    azure_keycloak.push_image(registry, tag)
     services = service_documents(outputs, registry, tag)
     print("Writing the services' settings to Key Vault")
     write_vault(vault, services, outputs)
@@ -482,6 +485,15 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
             run_migrations.run_job(yaml.safe_dump(manifest), context=context)
     except run_migrations.MigrationError as error:
         raise AzureError(str(error)) from error
+    print("Deploying Keycloak, signed in to PostgreSQL by its Entra identity")
+    azure_keycloak.deploy_keycloak(
+        vault,
+        azure_keycloak.keycloak_documents(
+            outputs, registry, tag, rendered, client_ids(outputs)[azure_keycloak.NAME]
+        ),
+        lambda *arguments: kubectl(context, *arguments),
+        lambda documents: apply(context, documents),
+    )
     print("Deploying the services")
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():
@@ -621,4 +633,8 @@ def prove_platform(outputs: dict[str, Any], context: str) -> None:
     azure_stores.prove_stores(
         outputs["keyVaultName"], context, lambda *arguments: kubectl(context, *arguments), check,
         free_port(),
+    )  # fmt: skip
+    azure_keycloak.prove_keycloak(
+        outputs["keyVaultName"], context, lambda *arguments: kubectl(context, *arguments), check,
+        free_port(), azure_stores.internal_ca(outputs["keyVaultName"]),
     )  # fmt: skip

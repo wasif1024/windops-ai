@@ -163,6 +163,14 @@ def qdrant_status(ca_pem: str, key: str | None, port: int) -> int:
         return client.get(f"https://localhost:{port}/collections", headers=headers).status_code
 
 
+def internal_ca(vault: str) -> str:
+    """The internal CA's certificate, without its key, to verify what it issued."""
+    pem = az("keyvault", "secret", "show", "--vault-name", vault, "--name", CA_SECRET,
+             "--query", "value", "--output", "tsv")  # fmt: skip
+    block = next(b for b in pem.split("-----END CERTIFICATE-----") if "BEGIN CERTIFICATE" in b)
+    return block[block.index("-----BEGIN CERTIFICATE-----") :] + "-----END CERTIFICATE-----\n"
+
+
 def prove_stores(
     vault: str, context: str, kubectl: Kubectl, check: Callable[[bool, str], None], port: int
 ) -> None:
@@ -177,10 +185,7 @@ def prove_stores(
     health = json.loads(kubectl("exec", "statefulset/windops-etcd", f"--namespace={SYSTEM}", "--",
                                 "etcdctl", "endpoint", "health", "--write-out=json"))  # fmt: skip
     check(all(endpoint["health"] for endpoint in health), "etcd is healthy")
-    ca_pem = az("keyvault", "secret", "show", "--vault-name", vault, "--name", CA_SECRET,
-                "--query", "value", "--output", "tsv")  # fmt: skip
-    ca = next(b for b in ca_pem.split("-----END CERTIFICATE-----") if "BEGIN CERTIFICATE" in b)
-    ca += "-----END CERTIFICATE-----\n"
+    ca = internal_ca(vault)
     key = az("keyvault", "secret", "show", "--vault-name", vault, "--name", QDRANT_KEY,
              "--query", "value", "--output", "tsv")  # fmt: skip
     forward = subprocess.Popen(
