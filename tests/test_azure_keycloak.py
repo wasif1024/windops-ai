@@ -118,3 +118,11 @@ def test_deploy_writes_the_admin_secret_then_waits(monkeypatch: pytest.MonkeyPat
     assert applied[0][0]["metadata"]["name"] == "windops-keycloak-admin"
     assert applied[1] == [{"kind": "Deployment"}]
     assert commands[0][:3] == ("rollout", "status", "deployment/windops-keycloak")
+
+
+def test_a_wrong_password_is_refused_as_oauth_says() -> None:
+    """Keycloak answers 400 invalid_grant, as RFC 6749 says; the first Azure run expected 401."""
+    assert azure_keycloak.refused_as_wrong_credentials((400, "invalid_grant"))
+    assert not azure_keycloak.refused_as_wrong_credentials((401, "invalid_grant"))
+    assert not azure_keycloak.refused_as_wrong_credentials((400, "invalid_request"))
+    assert not azure_keycloak.refused_as_wrong_credentials((200, ""))
