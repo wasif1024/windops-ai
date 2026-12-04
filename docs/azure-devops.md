@@ -36,8 +36,10 @@ nothing on the free tier.
 
 The services deployed are those that need only Azure's services: asset, audit, authorization, tenant, and the sample
 caller and responder. Redis, Qdrant and the gateway's etcd run in the cluster too, from the local manifests, with
-their credentials kept in Key Vault ([ADR 0058](adr/0058-data-stores-in-the-cluster-on-aks.md)). The services that
-need Keycloak or the gateway come with the rest of Phase 15.
+their credentials kept in Key Vault ([ADR 0058](adr/0058-data-stores-in-the-cluster-on-aks.md)). Keycloak runs
+there too, signed in to PostgreSQL by its own Entra identity with no password
+([ADR 0059](adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)). The services that need the gateway come with the
+rest of Phase 15.
 
 | Check | What it proves |
 | --- | --- |
@@ -52,6 +54,8 @@ need Keycloak or the gateway come with the rest of Phase 15.
 | Redis answers PING over TLS, and refuses a wrong password | Its access list, made from Key Vault, is the one it enforces |
 | Qdrant answers over TLS with its API key, and refuses a caller without it | Through a port-forward, verified against the internal CA |
 | etcd is healthy | The gateway's configuration store is ready for APISIX |
+| Keycloak is given no database password, and is ready | Its JDBC plugin signed in to PostgreSQL as `id-windops-keycloak` by Workload ID, and made its tables |
+| Keycloak's administrator signs in, and a wrong password is refused | Through a port-forward, over TLS from the internal CA |
 
 Application Gateway is created, but its backend shows as unhealthy and its public address returns an error. APISIX, and
 the internal load balancer at `10.40.7.250` that App Gateway sends traffic to, come in M15.7, so the public address

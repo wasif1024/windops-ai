@@ -64,3 +64,4 @@ and a later record amends or replaces an earlier one rather than rewriting it. T
 | [0056](0056-a-connection-budget-for-postgresql.md) | A connection budget for PostgreSQL, each login held to its share |
 | [0057](0057-runbooks-linked-from-alerts-and-run.md) | Runbooks linked from every alert, and their checks run on the cluster |
 | [0058](0058-data-stores-in-the-cluster-on-aks.md) | Redis, Qdrant and etcd in the cluster on AKS, their credentials in Key Vault |
+| [0059](0059-keycloak-signs-in-to-postgresql-by-entra.md) | Keycloak signs in to Azure PostgreSQL by its Entra identity, with no password |

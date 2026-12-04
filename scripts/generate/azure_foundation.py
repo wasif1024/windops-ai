@@ -35,6 +35,9 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 OUT = REPOSITORY / "infrastructure" / "azure" / "bicep" / "generated"
 # The Collector that sends traces to Application Insights (M4A.5). It reads one Key Vault secret.
 COLLECTOR = {"name": "windops-otel-collector", "namespace": "windops-observability"}
+# Keycloak signs in to PostgreSQL as its own Entra identity, with no password (ADR 0059). The deploy
+# writes its admin Secret, so it reads nothing from Key Vault itself.
+KEYCLOAK = {"name": "windops-keycloak", "namespace": "windops-system"}
 EVENT_SETTINGS = frozenset(name for name in REMOVED if name.startswith("WINDOPS_EVENTS_"))
 DATABASE_SETTING = "WINDOPS_DATABASE_PASSWORD"
 
@@ -77,6 +80,10 @@ def workloads() -> list[dict[str, Any]]:
     if COLLECTOR["name"] not in collector:
         raise ValueError("The Azure Collector has a different name: update COLLECTOR")
     out.append({**COLLECTOR, "events": False, "database": False, "keyVault": True, "receives": []})
+    manifest = REPOSITORY / "infrastructure" / "security" / "keycloak" / "keycloak.yaml"
+    if f"name: {KEYCLOAK['name']}" not in manifest.read_text():
+        raise ValueError("Keycloak's Deployment has a different name: update KEYCLOAK")
+    out.append({**KEYCLOAK, "events": False, "database": True, "keyVault": False, "receives": []})
     return out
 
 
