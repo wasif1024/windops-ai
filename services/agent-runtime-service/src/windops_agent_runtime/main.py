@@ -80,6 +80,17 @@ async def relay_events(engine: AsyncEngine, stop: asyncio.Event) -> None:
         await events.close()
 
 
+async def serve_stand_in(stand_in: StandIn | None, stop: asyncio.Event) -> None:
+    """Serve the stand-in until the runtime stops; without one, just wait for that.
+
+    Returning early would stop the runtime: the first background task to end ends the service.
+    """
+    if stand_in is None:
+        await stop.wait()
+    else:
+        await stand_in.serve(stop)
+
+
 def identity_client() -> IdentityClient:
     tls = Path(os.environ["WINDOPS_TLS_DIR"])
     stubs: list[Any] = []
@@ -195,8 +206,7 @@ def main() -> None:
         await worker.run_forever(stop)
 
     async def stand_in_api(stop: asyncio.Event) -> None:
-        if stand_in is not None:
-            await stand_in.serve(stop)
+        await serve_stand_in(stand_in, stop)
 
     asyncio.run(
         run_service(
