@@ -92,3 +92,19 @@ def test_the_stand_in_never_answers_as_more_than_a_script() -> None:
     assert result["evidence_references"] == ["alm_1"] and result["asset_id"] == TURBINE
     assert got["content"][0]["type"] == "thinking" and got["stop_reason"] == "end_turn"
     assert got["model"] == "claude-opus-5-5"
+
+
+def test_without_the_stand_in_the_runtime_keeps_running_until_stopped() -> None:
+    """The first background task to end ends the service, so an unused stand-in must wait."""
+    from windops_agent_runtime.main import serve_stand_in
+
+    async def scenario() -> bool:
+        stop = asyncio.Event()
+        waiting = asyncio.create_task(serve_stand_in(None, stop))
+        await asyncio.sleep(0.05)
+        ran_on = not waiting.done()
+        stop.set()
+        await asyncio.wait_for(waiting, timeout=1)
+        return ran_on
+
+    assert asyncio.run(scenario())

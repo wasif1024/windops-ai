@@ -462,6 +462,17 @@ def migration_job(path: Path, image: str, workload: str) -> dict[str, Any]:
     return job
 
 
+def pods_not_ready(context: str, namespace: str, name: str) -> str:
+    """A Deployment's pods, their phase and restarts: what to look at in `make azure-logs`."""
+    try:
+        return kubectl(
+            context, "get", "pods", f"--namespace={namespace}",
+            f"--selector=app.kubernetes.io/name={name}", "--output=wide",
+        )  # fmt: skip
+    except AzureError as error:
+        return f"Its pods could not be listed: {error}"
+
+
 def chosen(document: dict[str, Any], workloads: Sequence[str] = WORKLOADS) -> bool:
     metadata = document["metadata"]
     name = (metadata.get("labels") or {}).get("app.kubernetes.io/name") or metadata["name"]
@@ -548,8 +559,12 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():
         # Many start at once, and the cluster adds its second user node for them.
-        kubectl(context, "rollout", "status", f"deployment/{name}", f"--namespace={namespace}",
-                "--timeout=600s")  # fmt: skip
+        try:
+            kubectl(context, "rollout", "status", f"deployment/{name}",
+                    f"--namespace={namespace}", "--timeout=600s")  # fmt: skip
+        except AzureError as error:
+            raise AzureError(f"{name} did not become available: {error}\n"
+                             f"{pods_not_ready(context, namespace, name)}") from error  # fmt: skip
     kubectl(context, "rollout", "status", "deployment/windops-otel-collector",
             f"--namespace={OBSERVABILITY}", "--timeout=300s")  # fmt: skip
     print(f"Deployed {len(WORKLOADS)} services, release {tag}")
