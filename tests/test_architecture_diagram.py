@@ -96,7 +96,12 @@ def test_the_azure_diagram_marks_exactly_what_the_pipeline_deploys() -> None:
     from scripts.setup.azure_platform import WORKLOADS
 
     deployed = {name for _, workloads in AKS_NAMESPACES for _, name, now in workloads if now}
-    assert deployed == {*WORKLOADS, "windops-postgres-provision", "windops-otel-collector"}
+    assert deployed == {
+        *WORKLOADS, "windops-postgres-provision", "windops-otel-collector",
+        "windops-keycloak", "windops-redis", "windops-qdrant", "windops-etcd",
+    }  # fmt: skip
+    later = {name for _, workloads in AKS_NAMESPACES for _, name, now in workloads if not now}
+    assert later == {"windops-gateway", "windops-frontend", "windops-simulator"}
 
 
 def test_the_azure_diagram_draws_the_pipeline_stages_in_order() -> None:
@@ -174,8 +179,9 @@ def test_the_diagram_draws_every_domain_service_and_its_database() -> None:
 def test_the_kubernetes_view_marks_what_the_pipeline_deploys_as_on_azure() -> None:
     from scripts.generate.kubernetes_view import BACK_END, LOCALLY, ON_AZURE, status_of
 
-    on_azure = {name for name in BACK_END if status_of(name) == ON_AZURE}
-    assert on_azure == {"Asset", "Audit"}  # Authorization and Tenant are drawn in the front end
+    # Phase 15 step 3: every back-end service is deployed on Azure, Evaluation the last of them.
+    assert all(status_of(name) == ON_AZURE for name in BACK_END)
     assert status_of("Authorization") == status_of("Tenant") == ON_AZURE
-    # Every back-end service now runs locally at least; Evaluation was the last (M12.1).
-    assert status_of("Evaluation") == LOCALLY
+    assert status_of("Keycloak") == status_of("Redis") == status_of("Qdrant") == ON_AZURE
+    # What comes with the public address, in step 4.
+    assert status_of("APISIX gateway") == status_of("React frontend") == LOCALLY

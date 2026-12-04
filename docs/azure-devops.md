@@ -34,18 +34,18 @@ nothing on the free tier.
 
 ## What Prove checks
 
-The services deployed are those that need only Azure's services: asset, audit, authorization, tenant, and the sample
-caller and responder. Redis, Qdrant and the gateway's etcd run in the cluster too, from the local manifests, with
+Every service runs, with the agents and their MCP servers: all of the azure overlay but the gateway, the console and
+the simulator, which come with the public address. Redis, Qdrant and the gateway's etcd run in the cluster too, from the local manifests, with
 their credentials kept in Key Vault ([ADR 0058](adr/0058-data-stores-in-the-cluster-on-aks.md)). Keycloak runs
 there too, signed in to PostgreSQL by its own Entra identity with no password
-([ADR 0059](adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)). The services that need the gateway come with the
-rest of Phase 15.
+([ADR 0059](adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)). Its realm is seeded on every run, with the demo
+logins and the Identity Service's client kept in Key Vault ([ADR 0060](adr/0060-every-service-on-aks.md)).
 
 | Check | What it proves |
 | --- | --- |
 | Two nodes are Ready | AKS is up |
 | Events pass their contract on the deployed Service Bus | The same five scenarios NATS passes (M4A.3) |
-| Every service is Available | Each read its Secrets from Key Vault through the CSI driver, and its certificate from cert-manager |
+| Every service is Available | All of them, the agents and MCP servers among them: each read its Secrets from Key Vault through the CSI driver, and its certificate from cert-manager |
 | Each service's migrations completed | It signed in to PostgreSQL as its own Entra identity, with no password |
 | No Workload ID pod is given a password | Nothing stored replaces Workload ID |
 | The sample caller answers through a port-forward | The caller called the responder over gRPC with mutual TLS and a signed identity, which the responder requires |
@@ -56,6 +56,7 @@ rest of Phase 15.
 | etcd is healthy | The gateway's configuration store is ready for APISIX |
 | Keycloak is given no database password, and is ready | Its JDBC plugin signed in to PostgreSQL as `id-windops-keycloak` by Workload ID, and made its tables |
 | Keycloak's administrator signs in, and a wrong password is refused | Through a port-forward, over TLS from the internal CA |
+| The windops realm is seeded, its issuer the public address | Tokens will name `https://<gateway address>/auth/realms/windops`, as browsers will reach it |
 
 Application Gateway is created, but its backend shows as unhealthy and its public address returns an error. APISIX, and
 the internal load balancer at `10.40.7.250` that App Gateway sends traffic to, come in M15.7, so the public address

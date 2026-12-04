@@ -41,7 +41,7 @@ from typing import Any
 import yaml
 
 from scripts.lib import settings
-from scripts.setup import azure_keycloak, azure_stores, run_migrations
+from scripts.setup import azure_keycloak, azure_services, azure_stores, run_migrations
 from scripts.setup.azure_deploy import CA_SECRET, AzureError, az, az_json, start_postgres
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -49,15 +49,34 @@ OVERLAY = REPOSITORY / "infrastructure" / "kubernetes" / "overlays" / "azure"
 MONITORING = REPOSITORY / "infrastructure" / "monitoring" / "azure"
 SECURITY = REPOSITORY / "infrastructure" / "security"
 # The services this deploys: each needs only PostgreSQL, Service Bus, Key Vault and mutual TLS.
-WORKLOADS = (
-    "windops-asset",
-    "windops-audit",
-    "windops-authorization",
-    "windops-tenant",
-    "windops-sample-caller",
-    "windops-sample-responder",
+# Each workload's image and manifests, found as `make images` finds them: services/<name>-service
+# builds windops-<name>, and mcp-servers/<name>-mcp builds windops-mcp-<name>.
+SOURCES = {
+    **{
+        f"windops-{d.parent.name.removesuffix('-service')}": d.parent
+        for d in sorted((REPOSITORY / "services").glob("*/Dockerfile"))
+    },
+    **{
+        f"windops-mcp-{d.parent.name.removesuffix('-mcp')}": d.parent
+        for d in sorted((REPOSITORY / "mcp-servers").glob("*/Dockerfile"))
+    },
+}
+# The way in, the console and the simulator come with the public address, in step 4.
+LATER = frozenset({"windops-gateway", "windops-frontend", "windops-simulator"})
+WORKLOADS = tuple(
+    sorted(
+        document["metadata"]["name"]
+        for document in yaml.safe_load_all(
+            subprocess.run(
+                ["kubectl", "kustomize", str(OVERLAY)], capture_output=True, text=True, check=True
+            ).stdout
+        )
+        if document
+        and document["kind"] == "Deployment"
+        and document["metadata"]["name"] not in LATER
+    )
 )
-SETTINGS_NAMESPACES = ("windops-system", "windops-application")
+SETTINGS_NAMESPACES = ("windops-system", "windops-application", "windops-mcp")
 OBSERVABILITY = "windops-observability"
 DATA = "windops-data"
 POSTGRES_ADMIN = "windops-postgres-admin"
@@ -102,9 +121,13 @@ def rendered(directory: Path) -> list[dict[str, Any]]:
     return [document for document in yaml.safe_load_all(text) if document]
 
 
-def workload_service(workload: str) -> str:
-    """windops-sample-caller is built from services/sample-caller-service."""
-    return workload.removeprefix("windops-") + "-service"
+def source(workload: str) -> Path:
+    """The directory a workload is built from: services/sample-caller-service for
+    windops-sample-caller, mcp-servers/tavily-mcp for windops-mcp-tavily."""
+    try:
+        return SOURCES[workload]
+    except KeyError:
+        raise AzureError(f"No Dockerfile builds {workload}") from None
 
 
 def database_name(workload: str) -> str:
@@ -118,7 +141,7 @@ def principal_name(workload: str) -> str:
 
 
 def has_database(workload: str) -> bool:
-    deployment = REPOSITORY / "services" / workload_service(workload) / "deploy" / "deployment.yaml"
+    deployment = source(workload) / "deploy" / "deployment.yaml"
     return f"name: {workload}-database" in deployment.read_text()
 
 
@@ -174,19 +197,27 @@ def substitute(document: Any, values: dict[str, str]) -> Any:
 # -------------------------------------------------------------------------------------- the steps
 
 
+def build_and_push(registry: str, tag: str, workload: str) -> None:
+    reference = image_reference(registry, workload, tag)
+    subprocess.run(
+        ["docker", "build", "--quiet", "--platform", "linux/amd64",
+         "--file", str(source(workload) / "Dockerfile"), "--tag", reference, "."],
+        cwd=REPOSITORY, check=True, stdout=subprocess.DEVNULL,
+    )  # fmt: skip
+    subprocess.run(["docker", "push", "--quiet", reference], check=True, stdout=subprocess.DEVNULL)
+    print(f"Pushed {reference}", flush=True)
+
+
 def push_images(registry: str, tag: str, workloads: Sequence[str] = WORKLOADS) -> None:
-    """Build each service's image for the nodes' platform, and push it, signed in with Entra."""
+    """Build each workload's image for the nodes' platform, and push it, signed in with Entra.
+    Four at a time, so the platform job stays well inside its hour."""
+    from concurrent.futures import ThreadPoolExecutor
+
     az("acr", "login", "--name", registry)
-    for workload in workloads:
-        reference = image_reference(registry, workload, tag)
-        dockerfile = REPOSITORY / "services" / workload_service(workload) / "Dockerfile"
-        print(f"Building {reference}")
-        subprocess.run(
-            ["docker", "build", "--quiet", "--platform", "linux/amd64",
-             "--file", str(dockerfile), "--tag", reference, "."],
-            cwd=REPOSITORY, check=True, stdout=subprocess.DEVNULL,
-        )  # fmt: skip
-        subprocess.run(["docker", "push", "--quiet", reference], check=True)
+    print(f"Building {len(workloads)} images, four at a time", flush=True)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for future in [pool.submit(build_and_push, registry, tag, w) for w in workloads]:
+            future.result()
 
 
 def spc_objects(document: dict[str, Any]) -> list[str]:
@@ -219,11 +250,17 @@ def needed_secrets(documents: Iterable[dict[str, Any]]) -> set[str]:
     }
 
 
+def provided_elsewhere(name: str) -> bool:
+    """Secrets written by their own step: each caching service's Redis login (azure_services), and
+    the Identity Service's Keycloak client, which the realm seed keeps (azure_realm)."""
+    return "-cache--" in name or name in azure_services.SEEDED
+
+
 def write_vault(vault: str, documents: Sequence[dict[str, Any]], outputs: dict[str, Any]) -> None:
     """Every secret the deployed services read, so none starts without one."""
     values = vault_values(outputs)
     needed = needed_secrets(documents)
-    unknown = needed - set(values) - {SIGNING_KEY}
+    unknown = {n for n in needed - set(values) - {SIGNING_KEY} if not provided_elsewhere(n)}
     if unknown:
         raise AzureError(f"Nothing provides these Key Vault secrets: {sorted(unknown)}")
     for name in sorted(needed & set(values)):
@@ -456,6 +493,7 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     services = service_documents(outputs, registry, tag)
     print("Writing the services' settings to Key Vault")
     write_vault(vault, services, outputs)
+    azure_services.write_cache_logins(vault, needed_secrets(services))
     apply(context, [d for d in services if d["kind"] == "Namespace"])
     apply(context, settings_maps(outputs, tag))
     print("Installing cert-manager, with the internal CA from Key Vault")
@@ -478,7 +516,7 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     try:
         run_migrations.run_job(yaml.safe_dump(job), context=context)
         for workload in DATABASE_WORKLOADS:
-            path = REPOSITORY / "services" / workload_service(workload) / "deploy"
+            path = source(workload) / "deploy"
             manifest = migration_job(
                 path / "migrate-job.yaml", image_reference(registry, workload, tag), workload
             )
@@ -494,11 +532,15 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
         lambda *arguments: kubectl(context, *arguments),
         lambda documents: apply(context, documents),
     )
-    print("Deploying the services")
+    print("Seeding Keycloak's realm: tenants, clients and demo users")
+    azure_services.seed_realm(vault, context, f"https://{outputs['gatewayFqdn']}")
+    azure_services.write_mounted_secrets(vault, lambda documents: apply(context, documents))
+    print(f"Deploying {len(WORKLOADS)} services")
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():
+        # Many start at once, and the cluster adds its second user node for them.
         kubectl(context, "rollout", "status", f"deployment/{name}", f"--namespace={namespace}",
-                "--timeout=300s")  # fmt: skip
+                "--timeout=600s")  # fmt: skip
     kubectl(context, "rollout", "status", "deployment/windops-otel-collector",
             f"--namespace={OBSERVABILITY}", "--timeout=300s")  # fmt: skip
     print(f"Deployed {len(WORKLOADS)} services, release {tag}")
@@ -601,6 +643,27 @@ def traces_arrive(outputs: dict[str, Any], minutes: int = 10) -> int:
         time.sleep(20)
 
 
+def prove_realm(context: str, issuer: str, ca: str) -> None:
+    """The realm is seeded, and names the public address its tokens will carry."""
+    port = free_port()
+    forward = subprocess.Popen(
+        ["kubectl", "--context", context, "port-forward", "--namespace=windops-system",
+         "service/windops-keycloak", f"{port}:8443"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )  # fmt: skip
+    try:
+        announced = ""
+        for _ in range(30):
+            try:
+                announced = azure_services.realm_issuer(ca, port)
+                break
+            except Exception:  # Until the port-forward is up.
+                time.sleep(2)
+        check(announced == issuer, f"The windops realm is seeded, its issuer {announced}")
+    finally:
+        forward.terminate()
+
+
 def prove_platform(outputs: dict[str, Any], context: str) -> None:
     """The services run on Azure with no stored password, and their telemetry reaches Azure."""
     registry, tag = outputs["registryName"], image_tag()
@@ -634,7 +697,9 @@ def prove_platform(outputs: dict[str, Any], context: str) -> None:
         outputs["keyVaultName"], context, lambda *arguments: kubectl(context, *arguments), check,
         free_port(),
     )  # fmt: skip
+    ca = azure_stores.internal_ca(outputs["keyVaultName"])
     azure_keycloak.prove_keycloak(
         outputs["keyVaultName"], context, lambda *arguments: kubectl(context, *arguments), check,
-        free_port(), azure_stores.internal_ca(outputs["keyVaultName"]),
+        free_port(), ca,
     )  # fmt: skip
+    prove_realm(context, f"https://{outputs['gatewayFqdn']}/auth/realms/windops", ca)

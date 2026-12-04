@@ -30,9 +30,13 @@ PLANNED_MARK = "#94A3B8"
 
 # What runs where, from the code, so the picture cannot drift. On Azure: the services the pipeline
 # deploys and proves (scripts/setup/azure_platform.py), and the platform pods it installs.
-ON_AZURE_PLATFORM = frozenset({"Collector", "Prometheus agent", "Key Vault CSI", "cert-manager"})
-# Built and running locally, waiting for the full deployment, which brings what they need on AKS.
-LOCAL_PLATFORM = frozenset({"APISIX gateway", "Keycloak", "Redis", "Qdrant", "React frontend"})
+ON_AZURE_PLATFORM = frozenset({
+    "Collector", "Prometheus agent", "Key Vault CSI", "cert-manager",
+    # Phase 15 steps 1 and 2 (ADR 0058, ADR 0059).
+    "Keycloak", "Redis", "Qdrant",
+})  # fmt: skip
+# Built and running locally, waiting for the public address on AKS (Phase 15 step 4).
+LOCAL_PLATFORM = frozenset({"APISIX gateway", "React frontend"})
 ON_AZURE, LOCALLY, PLANNED = "azure", "local", "planned"
 
 

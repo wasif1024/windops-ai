@@ -58,15 +58,19 @@ def vault_secret(vault: str, name: str, make: Callable[[], str]) -> tuple[str, b
                    "--query", "value", "--output", "tsv")  # fmt: skip
         return value, False
     value = make()
-    # Through standard input: never on a command line, and never written to disk.
+    set_vault_secret(vault, name, value)
+    return value, True
+
+
+def set_vault_secret(vault: str, name: str, value: str) -> None:
+    """Store a value in Key Vault through standard input: never on a command line, never on disk."""
     result = subprocess.run(
         ["az", "keyvault", "secret", "set", "--vault-name", vault, "--name", name,
          "--file", "/dev/stdin", "--output", "none", "--only-show-errors"],
         input=value, capture_output=True, text=True, check=False,
     )  # fmt: skip
     if result.returncode != 0:
-        raise AzureError(f"Key Vault refused a new secret: {result.stderr.strip()}")
-    return value, True
+        raise AzureError(f"Key Vault refused a secret: {result.stderr.strip()}")
 
 
 def new_redis_passwords() -> str:

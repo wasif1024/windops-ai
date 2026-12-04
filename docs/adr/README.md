@@ -65,3 +65,4 @@ and a later record amends or replaces an earlier one rather than rewriting it. T
 | [0057](0057-runbooks-linked-from-alerts-and-run.md) | Runbooks linked from every alert, and their checks run on the cluster |
 | [0058](0058-data-stores-in-the-cluster-on-aks.md) | Redis, Qdrant and etcd in the cluster on AKS, their credentials in Key Vault |
 | [0059](0059-keycloak-signs-in-to-postgresql-by-entra.md) | Keycloak signs in to Azure PostgreSQL by its Entra identity, with no password |
+| [0060](0060-every-service-on-aks.md) | Every service on AKS, their secrets in Key Vault, the realm seeded on every run |
