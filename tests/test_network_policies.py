@@ -275,7 +275,13 @@ def test_on_aks_only_named_endpoints_and_postgresql_are_reached_outside_the_clus
 def test_on_aks_each_store_user_reaches_its_azure_service_and_signs_in(
     azure_policies: list[dict[str, Any]],
 ) -> None:
-    from scripts.generate.network_policies import POSTGRES, POSTGRES_SUBNET, calls
+    from scripts.generate.network_policies import (
+        ENTRA,
+        POSTGRES,
+        POSTGRES_SUBNET,
+        SERVICE_BUS,
+        calls,
+    )
 
     workloads = all_workloads()
     made = calls(workloads)
@@ -293,9 +299,10 @@ def test_on_aks_each_store_user_reaches_its_azure_service_and_signs_in(
         }
         local = {peer.name for peer in made[workload.name]}
         assert (POSTGRES_SUBNET in cidrs) == (POSTGRES in local), workload.name
-        assert ("*.servicebus.windows.net" in names) == ("windops-nats" in local), workload.name
+        reaches_service_bus = bool(set(SERVICE_BUS.patterns) & names)
+        assert reaches_service_bus == ("windops-nats" in local), workload.name
         signs_in = POSTGRES in local or "windops-nats" in local
-        assert ("login.microsoftonline.com" in names) == signs_in, workload.name
+        assert bool(set(ENTRA.names) & names) == signs_in, workload.name
 
 
 def test_on_aks_jobs_reach_only_postgresql_and_entra(azure_policies: list[dict[str, Any]]) -> None:
