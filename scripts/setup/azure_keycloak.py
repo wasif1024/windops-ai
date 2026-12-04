@@ -156,19 +156,27 @@ def deploy_keycloak(
 # --- the proof
 
 
-def admin_token_status(ca_pem: str, password: str, port: int) -> int:
-    """Keycloak's answer to its administrator signing in, through a port-forward."""
+def admin_token_answer(ca_pem: str, password: str, port: int) -> tuple[int, str]:
+    """Keycloak's answer to its administrator signing in, through a port-forward: the status,
+    and the OAuth error if any."""
     import ssl
 
     import httpx
 
     context = ssl.create_default_context(cadata=ca_pem)
     with httpx.Client(verify=context, timeout=15) as client:
-        return client.post(
+        answer = client.post(
             f"https://localhost:{port}/auth/realms/master/protocol/openid-connect/token",
             data={"grant_type": "password", "client_id": "admin-cli",
                   "username": "windops_admin", "password": password},
-        ).status_code  # fmt: skip
+        )  # fmt: skip
+    error = answer.json().get("error", "") if answer.status_code != 200 else ""
+    return answer.status_code, error
+
+
+def refused_as_wrong_credentials(answer: tuple[int, str]) -> bool:
+    """A wrong password is refused as OAuth 2 says (RFC 6749, 5.2): 400 with invalid_grant."""
+    return answer == (400, "invalid_grant")
 
 
 def passwords_in(deployment: dict[str, Any]) -> list[str]:
@@ -208,12 +216,12 @@ def prove_keycloak(
         status = 0
         for _ in range(30):
             try:
-                status = admin_token_status(ca_pem, password, port)
+                status, _ = admin_token_answer(ca_pem, password, port)
                 break
             except httpx.HTTPError:
                 time.sleep(2)
         check(status == 200, "Keycloak's administrator signs in, over TLS from the internal CA")
-        check(admin_token_status(ca_pem, "not-the-password", port) == 401,
-              "and a wrong password is refused")  # fmt: skip
+        wrong = admin_token_answer(ca_pem, "not-the-password", port)
+        check(refused_as_wrong_credentials(wrong), f"and a wrong password is refused: {wrong}")
     finally:
         forward.terminate()
