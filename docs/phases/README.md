@@ -50,7 +50,7 @@ The SRS defines the requirements, and this file tracks progress against them.
 | 12 | [Full evaluation](#phase-12-full-evaluation) | 11 | Done |
 | 13 | [Resilience and scale](#phase-13-resilience-and-scale) | 10 | Done |
 | 14 | [Hardening and release](#phase-14-hardening-and-release) | 11 | Exit gate passed; M14.1b and M14.7b open |
-| 15 | [Azure deployment](#phase-15-azure-deployment) | 11 | Not started |
+| 15 | [Azure deployment](#phase-15-azure-deployment) | 11 | In progress |
 
 ## Optional decisions
 
@@ -254,6 +254,8 @@ their plan and monthly price are approved.
 ## Phase 15: Azure deployment
 
 Phase 4A builds the Azure services, Workload ID, monitoring and their Bicep first ([ADR 0006](../adr/0006-azure-aligned-platform-services.md)). This phase deploys the whole system on them, hardens it and presents it.
+
+Progress, 2026-12-04, each step proven by an approved pipeline run: Redis, Qdrant and etcd in the cluster, their credentials in Key Vault ([ADR 0058](../adr/0058-data-stores-in-the-cluster-on-aks.md)); Keycloak signed in to PostgreSQL by Entra ([ADR 0059](../adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)); and every service, the agents and the MCP servers, with their migrations and a seeded realm ([ADR 0060](../adr/0060-every-service-on-aks.md)). Next: Azure network policies, then APISIX, the console and the simulator behind the WAF, and the full flow through it.
 
 - [ ] **M15.1 Azure decisions:** subscription, region, budget with an alert, domain, and refreshed prices and quota ([ADR 0005](../adr/0005-azure-deployment-as-the-final-phase.md)).
 - [ ] **M15.2 Foundation:** resource group, Container Registry and Key Vault in Bicep, with GitHub OIDC login and no stored Azure password.
