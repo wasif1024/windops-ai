@@ -35,8 +35,9 @@ nothing on the free tier.
 ## What Prove checks
 
 The services deployed are those that need only Azure's services: asset, audit, authorization, tenant, and the sample
-caller and responder. Those that need Keycloak, Redis or the gateway's etcd in the cluster come with the full
-deployment in Phase 15.
+caller and responder. Redis, Qdrant and the gateway's etcd run in the cluster too, from the local manifests, with
+their credentials kept in Key Vault ([ADR 0058](adr/0058-data-stores-in-the-cluster-on-aks.md)). The services that
+need Keycloak or the gateway come with the rest of Phase 15.
 
 | Check | What it proves |
 | --- | --- |
@@ -47,6 +48,10 @@ deployment in Phase 15.
 | No Workload ID pod is given a password | Nothing stored replaces Workload ID |
 | The sample caller answers through a port-forward | The caller called the responder over gRPC with mutual TLS and a signed identity, which the responder requires |
 | Application Insights has the echo's request | Traces reach Azure Monitor through the Collector |
+| Redis, Qdrant and etcd are ready | Each runs with its certificate from the internal CA, and its disk where it keeps data |
+| Redis answers PING over TLS, and refuses a wrong password | Its access list, made from Key Vault, is the one it enforces |
+| Qdrant answers over TLS with its API key, and refuses a caller without it | Through a port-forward, verified against the internal CA |
+| etcd is healthy | The gateway's configuration store is ready for APISIX |
 
 Application Gateway is created, but its backend shows as unhealthy and its public address returns an error. APISIX, and
 the internal load balancer at `10.40.7.250` that App Gateway sends traffic to, come in M15.7, so the public address
