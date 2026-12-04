@@ -44,24 +44,30 @@ def test_stored_passwords_missing_a_newer_service_are_refused() -> None:
 
 
 def test_a_vault_secret_is_made_once_and_read_back_after(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[tuple[str, ...]] = []
+    calls: list[list[str]] = []
     vault: dict[str, str] = {}
 
-    def az(*arguments: str, capture: bool = True) -> str:
-        calls.append(arguments)
-        if arguments[:3] == ("keyvault", "secret", "set"):
-            vault["name"] = Path(arguments[arguments.index("--file") + 1]).read_text()
-        if arguments[:3] == ("keyvault", "secret", "show"):
-            return vault["name"]
-        return ""
+    class Done:
+        returncode, stderr = 0, ""
 
+    def run(command: list[str], **options: Any) -> Done:
+        calls.append(command)
+        vault["name"] = options["input"]
+        return Done()
+
+    def az(*arguments: str, capture: bool = True) -> str:
+        calls.append(list(arguments))
+        return vault["name"] if arguments[:3] == ("keyvault", "secret", "show") else ""
+
+    monkeypatch.setattr("subprocess.run", run)
     monkeypatch.setattr(azure_stores, "az", az)
     monkeypatch.setattr(azure_stores, "az_json", lambda *_: ["name"] if vault else [])
     first = azure_stores.vault_secret("kv", "name", lambda: "made-once")
     second = azure_stores.vault_secret("kv", "name", lambda: pytest.fail("made again"))
-    assert first == second == "made-once"
-    # The value travels in a file, never on a command line.
+    assert first == ("made-once", True) and second == ("made-once", False)
+    # The value travels on standard input: never on a command line, never in a file.
     assert not any("made-once" in argument for call in calls for argument in call)
+    assert "/dev/stdin" in calls[0]
 
 
 def test_the_stores_are_the_local_manifests_in_their_namespaces() -> None:
@@ -99,7 +105,9 @@ def test_deploy_writes_the_secrets_then_waits_for_each_store(
         azure_stores.REDIS_PASSWORDS: azure_stores.new_redis_passwords(),
         azure_stores.QDRANT_KEY: "qdrant-key",
     }
-    monkeypatch.setattr(azure_stores, "vault_secret", lambda vault, name, make: values[name])
+    monkeypatch.setattr(
+        azure_stores, "vault_secret", lambda vault, name, make: (values[name], False)
+    )
 
     def kubectl(*arguments: str) -> str:
         commands.append(arguments)

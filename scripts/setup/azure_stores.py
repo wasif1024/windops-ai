@@ -18,7 +18,6 @@ import json
 import secrets
 import ssl
 import subprocess
-import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -50,23 +49,24 @@ ROLLOUTS = (
 Kubectl = Callable[..., str]
 
 
-def vault_secret(vault: str, name: str, make: Callable[[], str]) -> str:
-    """A Key Vault secret's value, made and stored the first time."""
+def vault_secret(vault: str, name: str, make: Callable[[], str]) -> tuple[str, bool]:
+    """A Key Vault secret's value, made and stored the first time, and whether it was made now."""
     found = az_json("keyvault", "secret", "list", "--vault-name", vault,
                     "--query", f"[?name=='{name}'].name")  # fmt: skip
     if found:
-        return az("keyvault", "secret", "show", "--vault-name", vault, "--name", name,
-                  "--query", "value", "--output", "tsv")  # fmt: skip
+        value = az("keyvault", "secret", "show", "--vault-name", vault, "--name", name,
+                   "--query", "value", "--output", "tsv")  # fmt: skip
+        return value, False
     value = make()
-    # From a file, so the value never appears in a process listing.
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "value"
-        path.touch(mode=0o600)
-        path.write_text(value)
-        az("keyvault", "secret", "set", "--vault-name", vault, "--name", name,
-           "--file", str(path), "--output", "none")  # fmt: skip
-    print(f"Made {name}, kept in Key Vault")
-    return value
+    # Through standard input: never on a command line, and never written to disk.
+    result = subprocess.run(
+        ["az", "keyvault", "secret", "set", "--vault-name", vault, "--name", name,
+         "--file", "/dev/stdin", "--output", "none", "--only-show-errors"],
+        input=value, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if result.returncode != 0:
+        raise AzureError(f"Key Vault refused a new secret: {result.stderr.strip()}")
+    return value, True
 
 
 def new_redis_passwords() -> str:
@@ -123,8 +123,15 @@ def deploy_stores(
     apply: Callable[[list[dict[str, Any]]], None],
     rendered: Callable[[Path], list[dict[str, Any]]],
 ) -> None:
-    passwords = redis_passwords(vault_secret(vault, REDIS_PASSWORDS, new_redis_passwords))
-    qdrant_key = vault_secret(vault, QDRANT_KEY, lambda: secrets.token_urlsafe(32))
+    stored, made = vault_secret(vault, REDIS_PASSWORDS, new_redis_passwords)
+    print("Made Redis's logins, kept in Key Vault" if made else "Using Redis's logins in Key Vault")
+    passwords = redis_passwords(stored)
+    qdrant_key, made = vault_secret(vault, QDRANT_KEY, lambda: secrets.token_urlsafe(32))
+    print(
+        "Made Qdrant's API key, kept in Key Vault"
+        if made
+        else "Using Qdrant's API key in Key Vault"
+    )
     apply(store_secrets(passwords, qdrant_key))
     apply(store_documents(rendered))
     for workload, namespace in ROLLOUTS:
