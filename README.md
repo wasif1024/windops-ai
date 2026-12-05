@@ -228,12 +228,18 @@ the platform onto it, proves it, and deletes the compute again:
   Key Vault so they survive the cluster ([ADR 0058](docs/adr/0058-data-stores-in-the-cluster-on-aks.md)).
 - **Identity:** Keycloak's realm is seeded on every run, its tokens issued for the public address, and the Identity
   Service's client secrets kept in Key Vault.
+- **Network policies:** every namespace denies all traffic by default, and each workload may make only the calls it
+  makes, generated from the same code as locally. Outside the cluster it reaches only its named endpoints, by DNS
+  name through Advanced Container Networking Services: Service Bus, Entra ID and Application Insights, the Claude,
+  OpenAI, Tavily and Open-Meteo APIs where a workload uses them, and PostgreSQL by its private subnet
+  ([ADR 0061](docs/adr/0061-network-policies-on-aks.md)).
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
-  password, the realm's issuer is the public address, a wrong Keycloak password is refused, and Service Bus, Key
-  Vault, mutual TLS and Azure Monitor work as they do locally.
+  password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
+  workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do
+  locally.
 
-Still to come in Phase 15: Azure network policies, APISIX, the console and the simulator behind the WAF, the full
-fault-to-closure flow through the public address, signed images with a rolling release, and the PDPL review. With
+Still to come in Phase 15: APISIX, the console and the simulator behind the WAF, the full fault-to-closure flow
+through the public address, signed images with a rolling release, and the PDPL review. With
 compute only while it is used, staging costs about $20 a month idle and a few dollars a run
 ([cost plan](docs/azure-plan.md)). Pod logs stay in Log Analytics after the cluster is gone, and `make azure-logs` reads
 them.
@@ -284,10 +290,10 @@ platform from no cluster and passed the smoke and end-to-end tests
 
 - **The paid Claude run** (M14.7b), which judges critical safety escalation and task success on the real model.
 - **An independent penetration test** (M14.1b), by an outside tester.
-- **Phase 15, the Azure deployment, in progress:** the data stores, Keycloak and every service, the agents and the
-  MCP servers already deploy on AKS and pass their checks in the pipeline. Network policies, the gateway, console and
-  simulator behind the WAF, the full flow through the public address, signing with a rolling release, and the PDPL
-  data-residency review are next.
+- **Phase 15, the Azure deployment, in progress:** the data stores, Keycloak, every service, the agents and the MCP
+  servers deploy on AKS under default-deny network policies, and pass their checks in the pipeline. Next are the
+  gateway, console and simulator behind the WAF, the full flow through the public address, signing with a rolling
+  release, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 
