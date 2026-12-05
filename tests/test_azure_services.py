@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from scripts.setup import azure_platform, azure_realm, azure_services, azure_stores, identity_seed
+from scripts.setup.azure_deploy import AzureError
 from scripts.setup.local_secrets import PROVIDER_KEYS
 
 
@@ -117,3 +118,30 @@ def test_migrations_run_after_the_seed_writes_the_identity_services_secrets() ->
     assert deploy.index("run_migrations.run_job(yaml.safe_dump(job)") < deploy.index(
         "deploy_keycloak("
     )
+
+
+def test_only_the_provider_keys_named_go_to_key_vault_through_stdin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stored: dict[str, str] = {}
+    monkeypatch.setattr(azure_stores, "set_vault_secret",
+                        lambda vault, name, value: stored.__setitem__(name, value))  # fmt: skip
+    values = {"OPENAI_API_KEY": " sk-openai \n", "TAVILY_API_KEY": "tvly",
+              "ANTHROPIC_API_KEY": "sk"}  # fmt: skip
+    names = azure_services.upload_provider_keys("kv", values, ["OPENAI_API_KEY", "TAVILY_API_KEY"])
+    # By the local Secret's name, which the deploy reads them by; Claude's was not named.
+    assert names == ["windops-openai-api-key", "windops-tavily-api-key"]
+    assert stored == {"windops-openai-api-key": "sk-openai", "windops-tavily-api-key": "tvly"}
+
+
+@pytest.mark.parametrize(
+    ("chosen", "message"),
+    [([], "Name provider keys"), (["AZURE_SUBSCRIPTION_ID"], "Name provider keys"),
+     (["LANGSMITH_API_KEY"], "Not set in .env: LANGSMITH_API_KEY")],
+)  # fmt: skip
+def test_a_key_not_named_known_or_set_is_refused(
+    monkeypatch: pytest.MonkeyPatch, chosen: list[str], message: str
+) -> None:
+    monkeypatch.setattr(azure_stores, "set_vault_secret", lambda *_: pytest.fail("stored"))
+    with pytest.raises(AzureError, match=message):
+        azure_services.upload_provider_keys("kv", {"LANGSMITH_API_KEY": " "}, chosen)

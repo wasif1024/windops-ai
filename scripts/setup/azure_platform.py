@@ -13,7 +13,7 @@ It deploys the services that prove the platform's Azure services, with no stored
 | Mutual TLS | cert-manager issues each service's certificate from the CA kept in Key Vault |
 | Azure Monitor | Traces reach Application Insights, and managed Prometheus scrapes the pods |
 
-The gateway, console and simulator come with the public address in Phase 15 step 4. In order, it:
+The gateway and console sit behind the WAF (ADR 0062). In order, it:
 
 1. starts PostgreSQL if `make azure-down` stopped it, as `make azure-up` does too;
 2. builds the services' images and pushes them to the registry, tagged with the commit;
@@ -27,6 +27,9 @@ The gateway, console and simulator come with the public address in Phase 15 step
    migrations wait for step 8: each Job mounts its service's SecretProviderClass, and a name
    missing from Key Vault fails the mount.
 
+Then `seed_demo`, the pipeline's Demo stage, runs the demo seed against the cluster, as
+`make seed-demo` does locally, and starts the simulator its devices are for (ADR 0063).
+
 Every step is safe to repeat.
 """
 
@@ -35,6 +38,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Iterable, Sequence
@@ -73,10 +77,15 @@ SOURCES = {
     },
     # Built in its own directory, as `make images` builds it.
     "windops-frontend": REPOSITORY / "frontend",
+    # Built from the repository's root, as it shares the uv workspace.
+    "windops-simulator": REPOSITORY / "simulator",
 }
 OWN_CONTEXT = frozenset({"windops-frontend"})
-# The simulator comes with the demo seed, in step 5: it is ready once its turbines have devices.
-LATER = frozenset({"windops-simulator"})
+# Workloads of the azure overlay not deployed yet: none, since step 5 (ADR 0063).
+LATER: frozenset[str] = frozenset()
+# Ready only once its turbines have device credentials, which the demo seed gives, so the deploy
+# does not wait for it: `azure_deploy demo` does, after the seed.
+AFTER_THE_SEED = frozenset({"windops-simulator"})
 # The images we build, by their local name; others, such as APISIX's, are used as they are.
 LOCAL_REGISTRY = "localhost:5000/"
 # The gateway runs APISIX's own image, pinned by its digest, with our configuration.
@@ -97,6 +106,7 @@ WORKLOADS = tuple(
 BUILT = tuple(workload for workload in WORKLOADS if workload not in USED_AS_IS)
 SETTINGS_NAMESPACES = ("windops-system", "windops-application", "windops-mcp")
 OBSERVABILITY = "windops-observability"
+APPLICATION = "windops-application"
 DATA = "windops-data"
 POSTGRES_ADMIN = "windops-postgres-admin"
 SIGNING_KEY = "windops-internal-identity--signing-key"  # a name, not a secret
@@ -583,6 +593,8 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     print(f"Deploying {len(WORKLOADS)} services")
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():
+        if name in AFTER_THE_SEED:
+            continue
         # Many start at once, and the cluster adds its second user node for them.
         try:
             kubectl(context, "rollout", "status", f"deployment/{name}",
@@ -595,6 +607,36 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     kubectl(context, "rollout", "status", "deployment/windops-otel-collector",
             f"--namespace={OBSERVABILITY}", "--timeout=300s")  # fmt: skip
     print(f"Deployed {len(WORKLOADS)} services, release {tag}")
+    return 0
+
+
+def seed_demo(outputs: dict[str, Any], context: str) -> int:
+    """The demo seed, run against AKS as `make seed-demo` runs locally: in a process whose settings
+    name the cluster and the public address. Then the simulator, which its devices start."""
+    public = f"https://{outputs['gatewayFqdn']}"
+    environment = {
+        **os.environ,
+        "WINDOPS_KUBE_CONTEXT": context,
+        "WINDOPS_PUBLIC_URL": public,
+        "WINDOPS_ALLOWED_ORIGINS": public,
+    }
+    print("Seeding the demo: roles, tenants, assets, devices, documents and a case in each tenant")
+    result = subprocess.run(
+        [sys.executable, "-m", "scripts.setup.demo_seed"],
+        cwd=REPOSITORY, env=environment, check=False,
+    )  # fmt: skip
+    if result.returncode != 0:
+        raise AzureError("The demo seed failed: its output says why")
+    for name in sorted(AFTER_THE_SEED):
+        # Restarted, so it reads the devices now rather than when the kubelet next syncs.
+        kubectl(context, "rollout", "restart", f"deployment/{name}", f"--namespace={APPLICATION}")
+        try:
+            kubectl(context, "rollout", "status", f"deployment/{name}",
+                    f"--namespace={APPLICATION}", "--timeout=600s")  # fmt: skip
+        except AzureError as error:
+            pods = pods_not_ready(context, APPLICATION, name)
+            raise AzureError(f"{name} did not become available: {error}\n{pods}") from error
+    print("The demo is seeded, and the simulator streams its fleet through the gateway")
     return 0
 
 

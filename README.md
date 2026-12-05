@@ -97,9 +97,13 @@ service owns its data and publishes events through a **transactional outbox**. T
 as leased, checkpointed jobs, and they reach the services only through **MCP servers** that check every call.
 Observability covers every workload: one trace ID through logs, metrics and traces.
 
+On Azure, the WAF and APISIX do different jobs: the WAF blocks attacks such as SQL injection and cross-site scripting,
+and APISIX decides who may call what. Keeping APISIX, rather than Azure API Management, gives the same edge on a
+laptop and on Azure, at no extra cost ([ADR 0005](docs/adr/0005-azure-deployment-as-the-final-phase.md)).
+
 | Concern | Choice |
 | --- | --- |
-| Entry | Apache APISIX: TLS, OIDC token checks, CORS allowlists and per-route rate limits. Devices use their own route and credentials. On Azure, Application Gateway's WAF stands in front |
+| Entry | Apache APISIX: TLS, token checks on every API call against Keycloak (signature, issuer, audience and tenant) before any service is reached, CORS allowlists, per-address rate limits on the API, sign-in and device routes, and security headers on every answer. Every upstream has health checks and timeouts, and every request is traced and counted. Routes are JSON in the repository, and a test refuses one without these. Devices use their own route and credentials. On Azure, Application Gateway's WAF stands in front |
 | Identity | Keycloak with MFA. Eight roles, scoped to a tenant, wind farm or turbine. The Authorization Service decides every action and denies by default |
 | Services | 23 services in Python 3.13, each with its own image, versioned Protobuf contracts, database and login |
 | Events | A transactional outbox in every service. NATS JetStream locally, Azure Service Bus on Azure, behind one interface, with dead letters |
@@ -236,6 +240,13 @@ the platform onto it, proves it, and deletes the compute again:
   name through Advanced Container Networking Services: Service Bus, Entra ID and Application Insights, the Claude,
   OpenAI, Tavily and Open-Meteo APIs where a workload uses them, and PostgreSQL by its private subnet
   ([ADR 0061](docs/adr/0061-network-policies-on-aks.md)).
+- **The demo, seeded (step 5, its first run pending):** a Demo stage runs the same demo seed as `make seed-demo`
+  against AKS: roles, tenants, wind farms, device credentials and documents, then a recorded fault in each demo
+  tenant, which the detector finds and the agents investigate, rehearsed, until it waits for review. The simulator
+  then streams the demo fleet through the gateway. The seed's few SQL statements run in the owning service's pod,
+  signed in as that service, as Azure has no database pod to sign in at. Embeddings, web research and LangSmith
+  traces use their real providers once `make azure-keys` has put their keys in Key Vault; Claude stays on the
+  rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)).
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
   password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
   workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do
@@ -243,7 +254,7 @@ the platform onto it, proves it, and deletes the compute again:
   console and Keycloak answer through the WAF, the API wants a token, HTTP is redirected to HTTPS, and the WAF
   refuses a script injection.
 
-Still to come in Phase 15: the simulator and the demo seed, the full fault-to-closure flow through the public address,
+Still to come in Phase 15: the smoke test and the full fault-to-closure flow through the public address,
 a domain with a trusted certificate (the WAF's is self-signed for now), signed images with a rolling release, and the
 PDPL review. With
 compute only while it is used, staging costs about $20 a month idle and a few dollars a run
@@ -298,8 +309,8 @@ platform from no cluster and passed the smoke and end-to-end tests
 - **An independent penetration test** (M14.1b), by an outside tester.
 - **Phase 15, the Azure deployment, in progress:** the gateway and console behind the WAF, the data stores, Keycloak,
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
-  checks in the pipeline. Next are the simulator and demo seed, the full flow through the public address, signing
-  with a rolling release, and the PDPL data-residency review.
+  checks in the pipeline. The demo seed and simulator are added, their first run pending. Next are the smoke test
+  and the full flow through the public address, signing with a rolling release, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 
