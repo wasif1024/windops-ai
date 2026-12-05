@@ -610,6 +610,26 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     return 0
 
 
+def seed_demo_secret(vault: str, name: str) -> str:
+    return az("keyvault", "secret", "show", "--vault-name", vault, "--name", name,
+              "--query", "value", "--output", "tsv")  # fmt: skip
+
+
+def seed_secrets(vault: str) -> dict[str, str]:
+    """What the seed reads locally from `make secrets`' files and the cluster's Secrets: Keycloak's
+    admin password, to find the demo users, and the internal signing key, to call services as an
+    administrator. Passed in the seed's environment, never on a command line."""
+    # Here, not at the top: they bring in the services' clients, which no other stage needs.
+    from scripts.checks.fleet import asset as asset_check
+    from scripts.setup import identity_seed
+
+    return {
+        identity_seed.ADMIN_PASSWORD_VARIABLE:
+            seed_demo_secret(vault, azure_keycloak.ADMIN_PASSWORD),
+        asset_check.SIGNING_KEY_VARIABLE: seed_demo_secret(vault, SIGNING_KEY),
+    }  # fmt: skip
+
+
 def seed_demo(outputs: dict[str, Any], context: str) -> int:
     """The demo seed, run against AKS as `make seed-demo` runs locally: in a process whose settings
     name the cluster and the public address. Then the simulator, which its devices start."""
@@ -619,6 +639,8 @@ def seed_demo(outputs: dict[str, Any], context: str) -> int:
         "WINDOPS_KUBE_CONTEXT": context,
         "WINDOPS_PUBLIC_URL": public,
         "WINDOPS_ALLOWED_ORIGINS": public,
+        # Locally they are in files and Secrets; here only in Key Vault (ADR 0063).
+        **seed_secrets(outputs["keyVaultName"]),
     }
     print("Seeding the demo: roles, tenants, assets, devices, documents and a case in each tenant")
     result = subprocess.run(

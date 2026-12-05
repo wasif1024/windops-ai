@@ -13,17 +13,16 @@ import httpx
 
 from scripts.lib.settings import KUBE_CONTEXT
 from scripts.setup.identity_seed import (
-    ADMIN_SECRET_FILE,
     PLATFORM_ADMIN_EMAIL,
     PLATFORM_TENANT,
     REALM,
     TENANTS,
     admin_client,
+    admin_password,
     demo_admin_email,
     demo_email,
     keycloak_admin,
 )
-from scripts.setup.provision_postgres import read_passwords
 
 CONTEXT = KUBE_CONTEXT
 NAMESPACE = "windops-system"
@@ -62,8 +61,8 @@ def bootstrap(tenant: str, user: str, role: str) -> str:
 
 
 def main() -> int:
-    password = read_passwords(ADMIN_SECRET_FILE)["password"]
     try:
+        password = admin_password()
         with (
             keycloak_admin() as base,
             admin_client(base, password) as api,
