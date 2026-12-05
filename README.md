@@ -97,9 +97,13 @@ service owns its data and publishes events through a **transactional outbox**. T
 as leased, checkpointed jobs, and they reach the services only through **MCP servers** that check every call.
 Observability covers every workload: one trace ID through logs, metrics and traces.
 
+On Azure, the WAF and APISIX do different jobs: the WAF blocks attacks such as SQL injection and cross-site scripting,
+and APISIX decides who may call what. Keeping APISIX, rather than Azure API Management, gives the same edge on a
+laptop and on Azure, at no extra cost ([ADR 0005](docs/adr/0005-azure-deployment-as-the-final-phase.md)).
+
 | Concern | Choice |
 | --- | --- |
-| Entry | Apache APISIX: TLS, OIDC token checks, CORS allowlists and per-route rate limits. Devices use their own route and credentials. On Azure, Application Gateway's WAF stands in front |
+| Entry | Apache APISIX: TLS, token checks on every API call against Keycloak (signature, issuer, audience and tenant) before any service is reached, CORS allowlists, per-address rate limits on the API, sign-in and device routes, and security headers on every answer. Every upstream has health checks and timeouts, and every request is traced and counted. Routes are JSON in the repository, and a test refuses one without these. Devices use their own route and credentials. On Azure, Application Gateway's WAF stands in front |
 | Identity | Keycloak with MFA. Eight roles, scoped to a tenant, wind farm or turbine. The Authorization Service decides every action and denies by default |
 | Services | 23 services in Python 3.13, each with its own image, versioned Protobuf contracts, database and login |
 | Events | A transactional outbox in every service. NATS JetStream locally, Azure Service Bus on Azure, behind one interface, with dead letters |
