@@ -115,6 +115,14 @@ stages:
             # Building and pushing the images takes most of it.
             timeoutInMinutes: 60
             steps:
+              # The hosted agent starts with about 14 GB free, and the images fill it. Toolchains
+              # it comes with that nothing here uses give back over 20 GB.
+              - script: |
+                  df -h / | tail -1
+                  sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                    /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+                  df -h / | tail -1
+                displayName: Free the agent's disk for the image builds
               - template: templates/setup.yml
               - task: AzureCLI@2
                 displayName: Push the images, then deploy the services onto AKS

@@ -225,6 +225,8 @@ def build_and_push(registry: str, tag: str, workload: str) -> None:
         cwd=context, check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
     subprocess.run(["docker", "push", "--quiet", reference], check=True, stdout=subprocess.DEVNULL)
+    # The registry has it now. A hosted agent's disk holds about 14 GB, which 29 images fill.
+    subprocess.run(["docker", "image", "rm", reference], check=False, stdout=subprocess.DEVNULL)
     print(f"Pushed {reference}", flush=True)
 
 
