@@ -37,11 +37,10 @@ from windops.telemetry.v1 import telemetry_pb2, telemetry_pb2_grpc
 from windops_simulator.fleet import DEMO_TURBINES
 from windops_simulator.scenarios import SCENARIOS, run
 
-from scripts.checks.data.postgres import admin_sql
-from scripts.checks.fleet import fault_rules
 from scripts.checks.fleet.asset import Caller, bootstrap, signing_key
 from scripts.checks.fleet.fault_stream import send
 from scripts.lib import settings
+from scripts.lib.settings import KUBE_CONTEXT
 from scripts.lib.tls_client import authority_file, blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
 from scripts.setup.identity_seed import GATEWAY, NAMESPACE
@@ -86,15 +85,29 @@ def investigations_allowed(mode: str) -> bool:
     return mode == "rehearse"
 
 
+def service_sql(deployment: str, statement: str, tenant: str) -> list[list[str]]:
+    """One statement as the service's own login, in its pod, in one tenant: Minikube has a
+    PostgreSQL pod to sign in at, but Azure does not, and takes only Entra logins (ADR 0063)."""
+    result = subprocess.run(
+        ["kubectl", "--context", KUBE_CONTEXT, "exec", "--stdin", f"deployment/{deployment}",
+         f"--namespace={APPLICATION}", "--", "python", "-m", "windops_migrations", "sql",
+         "--tenant", tenant],
+        input=statement, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if result.returncode != 0:
+        raise RuntimeError(f"SQL in {deployment} failed: {result.stderr.strip()[-500:]}")
+    return [line.split("|") for line in result.stdout.splitlines() if line]
+
+
 def case_of(fault: DemoFault) -> tuple[str, str] | None:
     """The demo turbine's newest case that is not cancelled, as (case ID, status)."""
-    rows = admin_sql(
-        "windops_investigation",
-        "SET row_security = off; SELECT case_id, status FROM cases "  # noqa: S608  # Our constants.
+    found = service_sql(
+        "windops-investigation",
+        "SELECT case_id, status FROM cases "  # noqa: S608  # Our constants.
         f"WHERE tenant_id = '{fault.tenant}' AND turbine_id = '{fault.turbine}' "
         "AND status <> 'cancelled' ORDER BY created_at DESC LIMIT 1",
-    ).splitlines()
-    found = [line.split("|") for line in rows if "|" in line]
+        fault.tenant,
+    )
     return (found[0][0], found[0][1]) if found else None
 
 
@@ -123,12 +136,13 @@ def make_turbine(assets: Caller, fault: DemoFault) -> None:
 def hold_detector(fault: DemoFault, hold: bool) -> None:
     """Keep the detector off the turbine while its history arrives, or let it look next pass."""
     value = "now() + interval '1 day'" if hold else "NULL"
-    fault_rules.last_line(fault_rules.sql(
+    service_sql(
+        "windops-fault-detection",
         "INSERT INTO turbine_watch (tenant_id, turbine_id, last_seen_at, last_evaluated_at) "  # noqa: S608  # Our constants.
         f"VALUES ('{fault.tenant}', '{fault.turbine}', now(), {value}) "
-        f"ON CONFLICT (tenant_id, turbine_id) DO UPDATE SET last_evaluated_at = {value}; SELECT 1",
-        tenant=fault.tenant,
-    ))  # fmt: skip
+        f"ON CONFLICT (tenant_id, turbine_id) DO UPDATE SET last_evaluated_at = {value}",
+        fault.tenant,
+    )
 
 
 def deliveries(fault: DemoFault, end: datetime) -> list[Any]:

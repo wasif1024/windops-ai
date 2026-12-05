@@ -101,7 +101,8 @@ def test_the_azure_diagram_marks_exactly_what_the_pipeline_deploys() -> None:
         "windops-keycloak", "windops-redis", "windops-qdrant", "windops-etcd",
     }  # fmt: skip
     later = {name for _, workloads in AKS_NAMESPACES for _, name, now in workloads if not now}
-    assert later == {"windops-simulator"}
+    # Every workload is deployed since step 5 (ADR 0063).
+    assert later == set()
 
 
 def test_the_azure_diagram_draws_the_pipeline_stages_in_order() -> None:

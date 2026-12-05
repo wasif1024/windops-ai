@@ -812,8 +812,9 @@ PIPELINE_STAGES = (
     ("Approval", "you agree to the cost", "human"),
     ("Deploy", "make azure-up", "service"),
     ("Platform", "make azure-platform", "service"),
+    ("Demo", "make azure-demo", "service"),
     ("Prove", "make azure-prove", "rule"),
-    ("Remove compute", "always, even on failure", "service"),
+    ("Remove compute", "always, on failure too", "service"),
 )
 # Each namespace's workloads on AKS: (name, deployment, in the pipeline's deploy now). Made from
 # scripts/setup/azure_platform.py's WORKLOADS and the steps before them, so it cannot drift.
@@ -919,7 +920,7 @@ def draw_delivery(c: Canvas, top: float) -> float:
     c.node(56, top + 34, 236, top + 84, "GitHub", "pull requests checked by Actions",
            "external", 13, 11)  # fmt: skip
     edge_label(c, 266, top + 49, "merge")
-    x, width, gap = 300, 148, 16
+    x, width, gap = 300, 130, 14
     c.arrow([(238, top + 59), (x - 2, top + 59)])
     for index, (name, note, kind) in enumerate(PIPELINE_STAGES):
         x0 = x + index * (width + gap)

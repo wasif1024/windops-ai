@@ -4,6 +4,7 @@
 #   Validate         the Azure tests, and a what-if of every change
 #   Deploy           make azure-up, once someone approves the windops-staging environment
 #   Platform         make azure-platform: the services' images, then the services on AKS
+#   Demo             the demo seed against AKS, a rehearsed case in each tenant, and the simulator
 #   Prove            the nodes, Service Bus, and the services with Workload ID, Key Vault,
 #                    mutual TLS and Application Insights
 #   Remove compute   make azure-down, even if Prove or Deploy failed or the run was cancelled
@@ -28,6 +29,9 @@ trigger:
       - scripts/setup/azure_realm.py
       - scripts/setup/identity_seed.py
       - scripts/setup/run_migrations.py
+      - scripts/setup/demo_seed.py
+      - shared/migrations/src/windops_migrations/sql.py
+      - simulator/deploy
       - scripts/setup/azure_gateway.py
       - scripts/setup/azure_routes.py
       - scripts/setup/gateway_routes.py
@@ -47,7 +51,7 @@ pr: none
 
 parameters:
   - name: keepRunning
-    displayName: Keep the compute running after the proof, for a live demo ($1.20 an hour)
+    displayName: Keep the compute running after the proof, for a live demo (about $1.25 an hour)
     type: boolean
     default: false
   - name: destroy
@@ -124,8 +128,24 @@ stages:
                   scriptLocation: inlineScript
                   inlineScript: uv run python -m scripts.setup.azure_deploy platform
 
-      - stage: Prove
+      - stage: Demo
         dependsOn: Platform
+        jobs:
+          - job: demo
+            # The seed waits for each tenant's case to be found and investigated, rehearsed.
+            timeoutInMinutes: 60
+            steps:
+              - template: templates/setup.yml
+              - task: AzureCLI@2
+                displayName: Seed the demo, then start the simulator
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy demo
+
+      - stage: Prove
+        dependsOn: Demo
         jobs:
           - job: prove
             steps:
@@ -141,7 +161,7 @@ stages:
       - ${{ if not(parameters.keepRunning) }}:
           - stage: RemoveCompute
             displayName: Remove compute
-            dependsOn: [Deploy, Platform, Prove]
+            dependsOn: [Deploy, Platform, Demo, Prove]
             # Whenever Deploy was reached, so no vCPU is left running: when Prove failed, when Deploy
             # failed, and when the run was cancelled. always() is what lets it run after a cancel.
             # Not when Validate stopped the run: then Deploy was skipped and nothing was created.

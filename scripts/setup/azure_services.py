@@ -6,9 +6,10 @@ makes from their environment (ADR 0006). Three kinds of value have no other sour
 - **Redis logins:** each caching service's host, port, login and password, as `make secrets` makes
   them locally, from the passwords Key Vault keeps (ADR 0058). The SecretProviderClasses read them.
 - **Mounted Secrets:** the agent token key, Qdrant's key for the Knowledge Service, and any
-  provider key (Claude, OpenAI, Tavily, LangSmith) put in Key Vault under its local name. The
-  deploy writes these as Secrets. Provider keys are optional: without one, that feature waits,
-  and investigations run rehearsed, as `WINDOPS_INVESTIGATION_AGENTS` sets.
+  provider key (Claude, OpenAI, Tavily, LangSmith) put in Key Vault under its local name, which
+  `make azure-keys` does from `.env`, only for the keys named. The deploy writes these as Secrets.
+  Provider keys are optional: without one, that feature waits, and investigations run rehearsed,
+  as `WINDOPS_INVESTIGATION_AGENTS` sets.
 - **The realm:** Keycloak's tenants, clients and demo users, seeded by `azure_realm` in a process of
   its own, which also keeps the Identity Service's client secrets in Key Vault.
 """
@@ -17,7 +18,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,21 @@ def provider_keys(vault: str) -> dict[str, str]:
     for name in sorted(names & found):
         keys[name], _ = azure_stores.vault_secret(vault, name, lambda: "")
     return keys
+
+
+def upload_provider_keys(vault: str, values: dict[str, str], chosen: Sequence[str]) -> list[str]:
+    """Put the provider keys named, by their .env setting, into Key Vault, through standard input.
+    Only those named: which features reach a provider, and at whose cost, is the owner's choice."""
+    known = {setting: name for setting, name, _ in PROVIDER_KEYS}
+    unknown = sorted(set(chosen) - set(known))
+    if unknown or not chosen:
+        raise AzureError(f"Name provider keys from: {', '.join(sorted(known))}; not {unknown}")
+    empty = sorted(setting for setting in chosen if not values.get(setting, "").strip())
+    if empty:
+        raise AzureError(f"Not set in .env: {', '.join(empty)}")
+    for setting in chosen:
+        azure_stores.set_vault_secret(vault, known[setting], values[setting].strip())
+    return [known[setting] for setting in chosen]
 
 
 def mounted_secrets(
