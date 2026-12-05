@@ -8,6 +8,7 @@ to its own tenant, `asset-check`, so the demo tenants stay as they are, and repe
 
 import asyncio
 import base64
+import os
 import subprocess
 import sys
 import time
@@ -68,7 +69,14 @@ def sql(statement: str) -> str:
     return result.stdout.strip().splitlines()[-1]
 
 
+# On Azure the key is only in Key Vault, mounted into each pod; the deploy passes it in this.
+SIGNING_KEY_VARIABLE = "WINDOPS_INTERNAL_SIGNING_KEY"
+
+
 def signing_key() -> str:
+    """The internal identity signing key: as the Azure deploy passes it, or from its Secret."""
+    if passed := os.environ.get(SIGNING_KEY_VARIABLE):
+        return passed
     encoded = kubectl(
         "get", "secret", "windops-internal-identity", "--output=jsonpath={.data.signing-key}"
     ).stdout

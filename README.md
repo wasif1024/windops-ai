@@ -240,13 +240,14 @@ the platform onto it, proves it, and deletes the compute again:
   name through Advanced Container Networking Services: Service Bus, Entra ID and Application Insights, the Claude,
   OpenAI, Tavily and Open-Meteo APIs where a workload uses them, and PostgreSQL by its private subnet
   ([ADR 0061](docs/adr/0061-network-policies-on-aks.md)).
-- **The demo, seeded (step 5, its first run pending):** a Demo stage runs the same demo seed as `make seed-demo`
+- **The demo, seeded (step 5, its rerun pending):** a Demo stage runs the same demo seed as `make seed-demo`
   against AKS: roles, tenants, wind farms, device credentials and documents, then a recorded fault in each demo
   tenant, which the detector finds and the agents investigate, rehearsed, until it waits for review. The simulator
   then streams the demo fleet through the gateway. The seed's few SQL statements run in the owning service's pod,
   signed in as that service, as Azure has no database pod to sign in at. Embeddings, web research and LangSmith
   traces use their real providers once `make azure-keys` has put their keys in Key Vault; Claude stays on the
-  rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)).
+  rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)). Its first run stopped at the demo users' roles,
+  reading Keycloak's admin password from a local file; on Azure it and the signing key now come from Key Vault.
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
   password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
   workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do

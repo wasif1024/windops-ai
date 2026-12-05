@@ -29,6 +29,12 @@ with the statement on standard input. The service's own login works in both plac
 Azure, so the seed has one path. Row-level security stays on: the statement runs in the tenant named, or across every
 tenant only with `--all-tenants`. It runs one statement, in a transaction.
 
+**Two secrets the seed reads locally come from Key Vault on Azure:** Keycloak's admin password, from `make secrets`'
+file, and the internal identity signing key, from its Kubernetes Secret. On Azure both are only in Key Vault, mounted
+into the pods that use them. The Demo stage reads them there and passes them in the seed's environment, never on a
+command line: `WINDOPS_KEYCLOAK_ADMIN_PASSWORD` and `WINDOPS_INTERNAL_SIGNING_KEY`. With neither set, the seed reads
+them as before. The first run stopped here, at the demo users' roles.
+
 **Provider keys go into Key Vault only by name:** `make azure-keys KEYS="OPENAI_API_KEY TAVILY_API_KEY
 LANGSMITH_API_KEY"` reads them from `.env` and stores them through standard input, under the local Secret's name. The
 deploy already mounts any it finds, only in the pod that uses it. With no Anthropic key, investigations run

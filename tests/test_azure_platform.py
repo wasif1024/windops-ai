@@ -487,13 +487,27 @@ def test_the_deploy_does_not_wait_for_the_simulator_but_the_demo_stage_does(
         calls.append(arguments)
         return ""
 
+    read: list[tuple[str, str]] = []
+
+    def secret(vault: str, name: str) -> str:
+        read.append((vault, name))
+        return f"value of {name}"
+
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(azure_platform, "kubectl", kubectl)
-    outputs = {"gatewayFqdn": "windops.example"}
+    monkeypatch.setattr(azure_platform, "seed_demo_secret", secret)
+    outputs = {"gatewayFqdn": "windops.example", "keyVaultName": "kv-windops"}
     assert azure_platform.seed_demo(outputs, "windops-aks-staging") == 0
     # The seed runs against the cluster, with the public address the console is reached at.
     assert seeded[0]["WINDOPS_KUBE_CONTEXT"] == "windops-aks-staging"
     assert seeded[0]["WINDOPS_PUBLIC_URL"] == "https://windops.example"
+    # And with what it reads locally from files and Secrets, here kept only in Key Vault.
+    assert read == [("kv-windops", "windops-keycloak-admin-password"),
+                    ("kv-windops", azure_platform.SIGNING_KEY)]  # fmt: skip
+    passed = {name: seeded[0][name] for name in
+              ("WINDOPS_KEYCLOAK_ADMIN_PASSWORD", "WINDOPS_INTERNAL_SIGNING_KEY")}  # fmt: skip
+    assert passed == {name: f"value of {vault_name}" for name, (_, vault_name) in
+                      zip(passed, read, strict=True)}  # fmt: skip
     assert [c[:3] for c in calls] == [
         ("rollout", "restart", "deployment/windops-simulator"),
         ("rollout", "status", "deployment/windops-simulator"),
@@ -504,5 +518,8 @@ def test_a_failed_demo_seed_stops_the_stage(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 1)
     )
+    monkeypatch.setattr(azure_platform, "seed_demo_secret", lambda vault, name: "value")
     with pytest.raises(azure_deploy.AzureError, match="demo seed failed"):
-        azure_platform.seed_demo({"gatewayFqdn": "windops.example"}, "context")
+        azure_platform.seed_demo(
+            {"gatewayFqdn": "windops.example", "keyVaultName": "kv"}, "context"
+        )
