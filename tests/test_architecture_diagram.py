@@ -101,7 +101,7 @@ def test_the_azure_diagram_marks_exactly_what_the_pipeline_deploys() -> None:
         "windops-keycloak", "windops-redis", "windops-qdrant", "windops-etcd",
     }  # fmt: skip
     later = {name for _, workloads in AKS_NAMESPACES for _, name, now in workloads if not now}
-    assert later == {"windops-gateway", "windops-frontend", "windops-simulator"}
+    assert later == {"windops-simulator"}
 
 
 def test_the_azure_diagram_draws_the_pipeline_stages_in_order() -> None:
@@ -183,5 +183,27 @@ def test_the_kubernetes_view_marks_what_the_pipeline_deploys_as_on_azure() -> No
     assert all(status_of(name) == ON_AZURE for name in BACK_END)
     assert status_of("Authorization") == status_of("Tenant") == ON_AZURE
     assert status_of("Keycloak") == status_of("Redis") == status_of("Qdrant") == ON_AZURE
-    # What comes with the public address, in step 4.
-    assert status_of("APISIX gateway") == status_of("React frontend") == LOCALLY
+    # Step 4: the way in and the console, behind App Gateway's WAF.
+    assert status_of("APISIX gateway") == status_of("React frontend") == ON_AZURE
+    assert LOCALLY != ON_AZURE
+
+
+def test_the_kubernetes_view_marks_every_deployed_workload_as_on_azure() -> None:
+    """Each workload the pipeline deploys is drawn, by its label in the view, as on Azure."""
+    from scripts.generate import kubernetes_view
+    from scripts.setup.azure_platform import WORKLOADS
+
+    drawn = {
+        *kubernetes_view.BACK_END, *kubernetes_view.MCP, "APISIX gateway",
+        *(name for name, _ in kubernetes_view.FRONT_END),
+        "Agent Runtime",  # Drawn apart, with its second replica, to show it scales.
+    }  # fmt: skip
+    labels = {workload: kubernetes_view.label(workload) for workload in WORKLOADS}
+    # Each one drawn shows as on Azure. A new service is drawn by hand, so it may not be yet, and
+    # the sample pair, which only proves mutual TLS, is left out.
+    for workload, name in labels.items():
+        if name in drawn:
+            assert kubernetes_view.status_of(name) == kubernetes_view.ON_AZURE, workload
+    # Those whose drawn name differs from their own are found by it.
+    for workload in kubernetes_view.LABELS:
+        assert labels[workload] in drawn, f"{workload} is not drawn as {labels[workload]}"

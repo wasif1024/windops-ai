@@ -35,17 +35,26 @@ ON_AZURE_PLATFORM = frozenset({
     # Phase 15 steps 1 and 2 (ADR 0058, ADR 0059).
     "Keycloak", "Redis", "Qdrant",
 })  # fmt: skip
-# Built and running locally, waiting for the public address on AKS (Phase 15 step 4).
-LOCAL_PLATFORM = frozenset({"APISIX gateway", "React frontend"})
+# How this view names a workload where its title-cased name differs.
+LABELS = {
+    "windops-web-bff": "Web BFF", "windops-gateway": "APISIX gateway",
+    "windops-frontend": "React frontend", "windops-mcp-windops": "WindOps MCP",
+    "windops-mcp-documentation": "Documentation MCP", "windops-mcp-tavily": "Tavily MCP",
+    "windops-mcp-weather": "Weather MCP",
+}  # fmt: skip
+# Built and running locally, not yet on AKS: none now; the simulator comes in step 5 by its name.
+LOCAL_PLATFORM: frozenset[str] = frozenset()
 ON_AZURE, LOCALLY, PLANNED = "azure", "local", "planned"
 
 
 def azure_services() -> frozenset[str]:
     from scripts.setup.azure_platform import WORKLOADS
 
-    return frozenset(
-        workload.removeprefix("windops-").replace("-", " ").title() for workload in WORKLOADS
-    )
+    return frozenset(label(workload) for workload in WORKLOADS)
+
+
+def label(workload: str) -> str:
+    return LABELS.get(workload) or workload.removeprefix("windops-").replace("-", " ").title()
 
 
 def status_of(name: str) -> str:

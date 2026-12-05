@@ -17,7 +17,7 @@ The cluster is deleted after every run; Key Vault, in the data group, stays.
 ## Decision
 
 **Every workload of the azure overlay runs, except the gateway, the console and the simulator,** which come with the
-public address in step 4. The list comes from the overlay, so a new service joins it without a change here. Each image
+public address in step 4 (ADR 0062 brings the gateway and console; the simulator comes in step 5). The list comes from the overlay, so a new service joins it without a change here. Each image
 is found as `make images` finds it, and they build four at a time to keep the platform job inside its hour.
 
 **Values with no other source are made once and kept in Key Vault:**

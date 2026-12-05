@@ -171,6 +171,8 @@ CERTIFICATE_RESOURCE = "windops-gateway-tls"
 SERVER_NAMES = [
     "localhost",
     "windops-gateway",
+    # App Gateway's name for it on Azure, sent as its SNI and checked against the certificate.
+    "windops-gateway.windops-system.svc",
     "windops-gateway.windops-system.svc.cluster.local",
 ]
 
@@ -223,11 +225,21 @@ def apply_plugin_metadata(base_url: str, key: str, plugin: str, metadata: dict[s
 
 def main() -> int:
     try:
+        key = admin_key()
+    except (RouteError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return apply_all(key)
+
+
+def apply_all(key: str) -> int:
+    """The certificate, plugin settings and routes, through the Admin API. Azure passes its key
+    from Key Vault (azure_routes); locally it is the file `make secrets` writes."""
+    try:
         routes = load_routes()
         if not routes:
             print("No routes to apply yet.")
             return 0
-        key = admin_key()
         with port_forward(DEPLOYMENT, NAMESPACE, ADMIN_PORT) as port:
             apply_certificate(f"http://127.0.0.1:{port}", key)
             print("Applied the gateway's HTTPS certificate")
