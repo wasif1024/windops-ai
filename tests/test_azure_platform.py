@@ -286,10 +286,11 @@ def test_the_images_are_built_for_the_nodes_platform(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(azure_platform, "az", lambda *_: "")
     monkeypatch.setattr("subprocess.run", lambda command, **_: commands.append(command))
     azure_platform.push_images("crwindops", TAG, ["windops-audit"])
-    build, push = commands
+    build, push, remove = commands
     assert build[:2] == ["docker", "build"] and "linux/amd64" in build
     assert build[build.index("--file") + 1].endswith("services/audit-service/Dockerfile")
     assert push == ["docker", "push", "--quiet", f"crwindops.azurecr.io/windops-audit:{TAG}"]
+    assert remove == ["docker", "image", "rm", f"crwindops.azurecr.io/windops-audit:{TAG}"]
 
 
 def test_each_pipeline_agent_lets_itself_through_the_firewalls(
@@ -437,6 +438,34 @@ def test_logs_read_the_workloads_from_log_analytics_and_refuse_injection() -> No
     for since, pod in (("2h; drop", ""), ("2h", "x' or 1==1 //"), ("forever", "")):
         with pytest.raises(azure_deploy.AzureError):
             azure_deploy.logs_query(since, pod)
+
+
+def test_each_image_leaves_the_agent_once_the_registry_has_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hosted agent's disk holds about 14 GB, and the images alone fill it."""
+    from scripts.setup import azure_keycloak
+
+    commands: list[list[str]] = []
+
+    def run(command: list[str], **_: Any) -> None:
+        commands.append(command)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    azure_platform.build_and_push("acr", TAG, "windops-asset")
+    azure_keycloak.push_image("acr", TAG)
+    for reference in (f"acr.azurecr.io/windops-asset:{TAG}", azure_keycloak.image("acr", TAG)):
+        steps = [c[:3] for c in commands if reference in c]
+        assert steps == [["docker", "build", "--quiet"], ["docker", "push", "--quiet"],
+                         ["docker", "image", "rm"]], reference  # fmt: skip
+
+
+def test_the_platform_stage_frees_the_agents_disk_before_building() -> None:
+    pipeline = yaml.safe_load((PIPELINES / "azure-pipelines.yml").read_text())
+    text = json.dumps(pipeline)
+    assert "Free the agent's disk" in text
+    platform = text[text.index('"stage": "Platform"') :]
+    assert platform.index("Free the agent's disk") < platform.index("azure_deploy platform")
 
 
 def test_the_deploy_does_not_wait_for_the_simulator_but_the_demo_stage_does(

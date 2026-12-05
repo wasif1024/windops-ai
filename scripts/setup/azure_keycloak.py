@@ -65,6 +65,8 @@ def push_image(registry: str, tag: str) -> None:
          str(IMAGE_CONTEXT)], check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
     subprocess.run(["docker", "push", "--quiet", reference], check=True)
+    # The registry has it now, and the agent's disk is small (azure_platform.build_and_push).
+    subprocess.run(["docker", "image", "rm", reference], check=False, stdout=subprocess.DEVNULL)
 
 
 def _value(name: str, value: str) -> dict[str, str]:
