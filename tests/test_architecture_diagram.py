@@ -101,7 +101,7 @@ def test_the_azure_diagram_marks_exactly_what_the_pipeline_deploys() -> None:
         "windops-keycloak", "windops-redis", "windops-qdrant", "windops-etcd",
     }  # fmt: skip
     later = {name for _, workloads in AKS_NAMESPACES for _, name, now in workloads if not now}
-    assert later == {"windops-gateway", "windops-frontend", "windops-simulator"}
+    assert later == {"windops-simulator"}
 
 
 def test_the_azure_diagram_draws_the_pipeline_stages_in_order() -> None:
@@ -183,5 +183,23 @@ def test_the_kubernetes_view_marks_what_the_pipeline_deploys_as_on_azure() -> No
     assert all(status_of(name) == ON_AZURE for name in BACK_END)
     assert status_of("Authorization") == status_of("Tenant") == ON_AZURE
     assert status_of("Keycloak") == status_of("Redis") == status_of("Qdrant") == ON_AZURE
-    # What comes with the public address, in step 4.
-    assert status_of("APISIX gateway") == status_of("React frontend") == LOCALLY
+    # Step 4: the way in and the console, behind App Gateway's WAF.
+    assert status_of("APISIX gateway") == status_of("React frontend") == ON_AZURE
+    assert LOCALLY != ON_AZURE
+
+
+def test_the_kubernetes_view_marks_every_deployed_workload_as_on_azure() -> None:
+    """Each workload the pipeline deploys is drawn, by its label in the view, as on Azure."""
+    from scripts.generate import kubernetes_view
+    from scripts.setup.azure_platform import WORKLOADS
+
+    drawn = {
+        *kubernetes_view.BACK_END, *kubernetes_view.MCP, "APISIX gateway",
+        *(name for name, _ in kubernetes_view.FRONT_END),
+        "Agent Runtime",  # Drawn apart, with its second replica, to show it scales.
+    }  # fmt: skip
+    # The sample pair only proves mutual TLS, so the view leaves it out.
+    for workload in (w for w in WORKLOADS if not w.startswith("windops-sample-")):
+        name = kubernetes_view.label(workload)
+        assert name in drawn, f"{workload} is not drawn as {name}"
+        assert kubernetes_view.status_of(name) == kubernetes_view.ON_AZURE, workload

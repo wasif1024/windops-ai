@@ -28,6 +28,12 @@ trigger:
       - scripts/setup/azure_realm.py
       - scripts/setup/identity_seed.py
       - scripts/setup/run_migrations.py
+      - scripts/setup/azure_gateway.py
+      - scripts/setup/azure_routes.py
+      - scripts/setup/gateway_routes.py
+      - infrastructure/gateway/routes
+      - infrastructure/gateway/plugin-metadata
+      - services/api-gateway/deploy
       - scripts/generate/azure_foundation.py
       # The stores Azure runs from the local manifests (M15).
       - infrastructure/data/redis

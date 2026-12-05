@@ -51,8 +51,9 @@ standards, and runs on synthetic data from a seeded, physics-based turbine simul
 - **Measured, not assumed.** 130 versioned evaluation scenarios, fault injection for every dependency, load tests,
   and a gate at the end of every phase, run on a real cluster.
 - **Built from nothing in about 40 minutes.** On a laptop, `make` builds, signs, deploys, seeds and checks the whole
-  platform. On Azure, one approved pipeline run deploys 28 workloads (the services, the agent runtime and the MCP
-  servers), Keycloak and the data stores onto AKS, proves them, and removes the compute.
+  platform. On Azure, one approved pipeline run deploys 30 workloads (the gateway, the console, the services, the
+  agent runtime and the MCP servers), Keycloak and the data stores onto AKS behind a WAF, proves them, and removes
+  the compute.
 
 ## What it does
 
@@ -218,9 +219,11 @@ back ends behind it ([ADR 0006](docs/adr/0006-azure-aligned-platform-services.md
 **What runs on Azure today.** Each approved run of the Azure DevOps pipeline creates the AKS cluster from Bicep, deploys
 the platform onto it, proves it, and deletes the compute again:
 
-- **Every service, the agent runtime and the MCP servers:** 28 workloads, built and pushed to Container Registry four at a
-  time, each with its own Entra identity and no stored password
-  ([ADR 0060](docs/adr/0060-every-service-on-aks.md)).
+- **The way in:** Application Gateway's WAF, in Prevention mode, in front of APISIX, which listens on an internal load
+  balancer and serves the console, Keycloak's pages and the API, as locally. Its routes are loaded on every run, and
+  its admin key is kept in Key Vault ([ADR 0062](docs/adr/0062-apisix-behind-the-waf-on-aks.md)).
+- **Every service, the agent runtime and the MCP servers:** built and pushed to Container Registry four at a time,
+  each with its own Entra identity and no stored password ([ADR 0060](docs/adr/0060-every-service-on-aks.md)).
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).
@@ -236,10 +239,13 @@ the platform onto it, proves it, and deletes the compute again:
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
   password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
   workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do
-  locally.
+  locally. Then it goes in through the public address, as a browser would: App Gateway finds APISIX healthy, the
+  console and Keycloak answer through the WAF, the API wants a token, HTTP is redirected to HTTPS, and the WAF
+  refuses a script injection.
 
-Still to come in Phase 15: APISIX, the console and the simulator behind the WAF, the full fault-to-closure flow
-through the public address, signed images with a rolling release, and the PDPL review. With
+Still to come in Phase 15: the simulator and the demo seed, the full fault-to-closure flow through the public address,
+a domain with a trusted certificate (the WAF's is self-signed for now), signed images with a rolling release, and the
+PDPL review. With
 compute only while it is used, staging costs about $20 a month idle and a few dollars a run
 ([cost plan](docs/azure-plan.md)). Pod logs stay in Log Analytics after the cluster is gone, and `make azure-logs` reads
 them.
@@ -290,10 +296,10 @@ platform from no cluster and passed the smoke and end-to-end tests
 
 - **The paid Claude run** (M14.7b), which judges critical safety escalation and task success on the real model.
 - **An independent penetration test** (M14.1b), by an outside tester.
-- **Phase 15, the Azure deployment, in progress:** the data stores, Keycloak, every service, the agents and the MCP
-  servers deploy on AKS under default-deny network policies, and pass their checks in the pipeline. Next are the
-  gateway, console and simulator behind the WAF, the full flow through the public address, signing with a rolling
-  release, and the PDPL data-residency review.
+- **Phase 15, the Azure deployment, in progress:** the gateway and console behind the WAF, the data stores, Keycloak,
+  every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
+  checks in the pipeline. Next are the simulator and demo seed, the full flow through the public address, signing
+  with a rolling release, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 

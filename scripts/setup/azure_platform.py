@@ -44,7 +44,13 @@ from typing import Any
 import yaml
 
 from scripts.lib import settings
-from scripts.setup import azure_keycloak, azure_services, azure_stores, run_migrations
+from scripts.setup import (
+    azure_gateway,
+    azure_keycloak,
+    azure_services,
+    azure_stores,
+    run_migrations,
+)
 from scripts.setup.azure_deploy import CA_SECRET, AzureError, az, az_json, start_postgres
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -65,9 +71,16 @@ SOURCES = {
         f"windops-mcp-{d.parent.name.removesuffix('-mcp')}": d.parent
         for d in sorted((REPOSITORY / "mcp-servers").glob("*/Dockerfile"))
     },
+    # Built in its own directory, as `make images` builds it.
+    "windops-frontend": REPOSITORY / "frontend",
 }
-# The way in, the console and the simulator come with the public address, in step 4.
-LATER = frozenset({"windops-gateway", "windops-frontend", "windops-simulator"})
+OWN_CONTEXT = frozenset({"windops-frontend"})
+# The simulator comes with the demo seed, in step 5: it is ready once its turbines have devices.
+LATER = frozenset({"windops-simulator"})
+# The images we build, by their local name; others, such as APISIX's, are used as they are.
+LOCAL_REGISTRY = "localhost:5000/"
+# The gateway runs APISIX's own image, pinned by its digest, with our configuration.
+USED_AS_IS = frozenset({"windops-gateway"})
 WORKLOADS = tuple(
     sorted(
         document["metadata"]["name"]
@@ -81,6 +94,7 @@ WORKLOADS = tuple(
         and document["metadata"]["name"] not in LATER
     )
 )
+BUILT = tuple(workload for workload in WORKLOADS if workload not in USED_AS_IS)
 SETTINGS_NAMESPACES = ("windops-system", "windops-application", "windops-mcp")
 OBSERVABILITY = "windops-observability"
 DATA = "windops-data"
@@ -204,16 +218,17 @@ def substitute(document: Any, values: dict[str, str]) -> Any:
 
 def build_and_push(registry: str, tag: str, workload: str) -> None:
     reference = image_reference(registry, workload, tag)
+    context = source(workload) if workload in OWN_CONTEXT else REPOSITORY
     subprocess.run(
         ["docker", "build", "--quiet", "--platform", "linux/amd64",
          "--file", str(source(workload) / "Dockerfile"), "--tag", reference, "."],
-        cwd=REPOSITORY, check=True, stdout=subprocess.DEVNULL,
+        cwd=context, check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
     subprocess.run(["docker", "push", "--quiet", reference], check=True, stdout=subprocess.DEVNULL)
     print(f"Pushed {reference}", flush=True)
 
 
-def push_images(registry: str, tag: str, workloads: Sequence[str] = WORKLOADS) -> None:
+def push_images(registry: str, tag: str, workloads: Sequence[str] = BUILT) -> None:
     """Build each workload's image for the nodes' platform, and push it, signed in with Entra.
     Four at a time, so the platform job stays well inside its hour."""
     from concurrent.futures import ThreadPoolExecutor
@@ -256,9 +271,10 @@ def needed_secrets(documents: Iterable[dict[str, Any]]) -> set[str]:
 
 
 def provided_elsewhere(name: str) -> bool:
-    """Secrets written by their own step: each caching service's Redis login (azure_services), and
-    the Identity Service's Keycloak client, which the realm seed keeps (azure_realm)."""
-    return "-cache--" in name or name in azure_services.SEEDED
+    """Secrets written by their own step: each caching service's Redis login (azure_services),
+    the Identity Service's Keycloak client, which the realm seed keeps (azure_realm), and the
+    gateway's admin key, made once (azure_gateway)."""
+    return "-cache--" in name or name in azure_services.SEEDED or name == azure_gateway.ADMIN_KEY
 
 
 def write_vault(vault: str, documents: Sequence[dict[str, Any]], outputs: dict[str, Any]) -> None:
@@ -491,11 +507,12 @@ def service_documents(
         if document["kind"] == "Deployment":
             name = document["metadata"]["name"]
             for container in document["spec"]["template"]["spec"]["containers"]:
-                container["image"] = image_reference(registry, name, tag)
-    return list(documents)
+                if container["image"].startswith(LOCAL_REGISTRY):
+                    container["image"] = image_reference(registry, name, tag)
+    return [azure_gateway.internal_load_balancer(d) for d in documents]
 
 
-DATABASE_WORKLOADS = tuple(workload for workload in WORKLOADS if has_database(workload))
+DATABASE_WORKLOADS = tuple(workload for workload in BUILT if has_database(workload))
 
 
 # ---------------------------------------------------------------------------------------- command
@@ -510,6 +527,7 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     print("Writing the services' settings to Key Vault")
     write_vault(vault, services, outputs)
     azure_services.write_cache_logins(vault, needed_secrets(services))
+    azure_gateway.ensure_admin_key(vault)
     apply(context, [d for d in services if d["kind"] == "Namespace"])
     # Before anything runs in them, so every step below runs as it will be used.
     print("Applying the network policies: default-deny, then only the calls each workload makes")
@@ -570,6 +588,8 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
         except AzureError as error:
             raise AzureError(f"{name} did not become available: {error}\n"
                              f"{pods_not_ready(context, namespace, name)}") from error  # fmt: skip
+    print("Loading the gateway's routes, plugin settings and certificate into its etcd")
+    azure_gateway.load_routes(vault, context, f"https://{outputs['gatewayFqdn']}")
     kubectl(context, "rollout", "status", "deployment/windops-otel-collector",
             f"--namespace={OBSERVABILITY}", "--timeout=300s")  # fmt: skip
     print(f"Deployed {len(WORKLOADS)} services, release {tag}")
@@ -738,7 +758,7 @@ def prove_network(context: str) -> None:
     )
 
 
-def prove_platform(outputs: dict[str, Any], context: str) -> None:
+def prove_platform(outputs: dict[str, Any], context: str, config: dict[str, Any]) -> None:
     """The services run on Azure with no stored password, and their telemetry reaches Azure."""
     registry, tag = outputs["registryName"], image_tag()
     namespaces = workload_namespaces(service_documents(outputs, registry, tag))
@@ -778,3 +798,4 @@ def prove_platform(outputs: dict[str, Any], context: str) -> None:
     )  # fmt: skip
     prove_realm(context, f"https://{outputs['gatewayFqdn']}/auth/realms/windops", ca)
     prove_network(context)
+    azure_gateway.prove_edge(config, outputs, check)

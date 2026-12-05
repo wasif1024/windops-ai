@@ -8,12 +8,14 @@ from typing import Any
 import pytest
 import yaml
 
-from scripts.setup import azure_deploy, azure_platform, azure_services, azure_stores
+from scripts.setup import azure_deploy, azure_gateway, azure_platform, azure_services, azure_stores
 from scripts.setup.azure_platform import (
+    BUILT,
     DATABASE_WORKLOADS,
     LATER,
     OVERLAY,
     SIGNING_KEY,
+    USED_AS_IS,
     WORKLOADS,
     ca_secret,
     issuer_documents,
@@ -68,19 +70,20 @@ def deployments(documents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {d["metadata"]["name"]: d for d in documents if d["kind"] == "Deployment"}
 
 
-def test_it_deploys_every_service_but_the_way_in_the_console_and_the_simulator(
-    services: Any,
-) -> None:
-    """Step 3: every workload of the azure overlay, but what comes with the public address."""
+def test_it_deploys_every_service_but_the_simulator(services: Any) -> None:
+    """Steps 3 and 4: every workload of the azure overlay; the simulator comes in step 5."""
     assert set(deployments(services)) == set(WORKLOADS)
     overlay = {d["metadata"]["name"] for d in rendered(OVERLAY) if d["kind"] == "Deployment"}
     assert set(WORKLOADS) == overlay - LATER
-    assert {"windops-gateway", "windops-frontend", "windops-simulator"} == LATER
+    assert {"windops-simulator"} == LATER
+    assert {"windops-gateway", "windops-frontend"} <= set(WORKLOADS)
+    # We build all but the gateway, which runs APISIX's own image.
+    assert set(BUILT) == set(WORKLOADS) - USED_AS_IS == set(WORKLOADS) - {"windops-gateway"}
     # Each one with a database has its migrations, and is built from its own directory.
-    for workload in WORKLOADS:
+    for workload in BUILT:
         assert (source(workload) / "Dockerfile").is_file(), workload
     assert set(DATABASE_WORKLOADS) == {
-        w for w in WORKLOADS
+        w for w in BUILT
         if f"name: {w}-database" in (source(w) / "deploy" / "deployment.yaml").read_text()
     }  # fmt: skip
     assert {"windops-asset", "windops-telemetry", "windops-agent-runtime"} <= set(
@@ -88,10 +91,11 @@ def test_it_deploys_every_service_but_the_way_in_the_console_and_the_simulator(
     )
     for workload in DATABASE_WORKLOADS:
         assert (source(workload) / "deploy" / "migrate-job.yaml").is_file(), workload
-    # Each one has its service account for Workload ID, and its SecretProviderClass.
+    # Each one has its service account for Workload ID, and its SecretProviderClass, but the
+    # console, which reads no secret and calls nothing.
     for kind in ("ServiceAccount", "SecretProviderClass"):
         names = {d["metadata"]["name"] for d in services if d["kind"] == kind}
-        assert names == set(WORKLOADS), kind
+        assert names == set(WORKLOADS) - {"windops-frontend"}, kind
 
 
 def test_mcp_servers_are_built_from_their_own_directories() -> None:
@@ -107,13 +111,16 @@ def test_every_placeholder_is_filled_and_images_come_from_the_registry(
     assert "${AZURE_" not in text
     for name, deployment in deployments(services).items():
         spec = deployment["spec"]["template"]["spec"]
-        assert spec["serviceAccountName"] == name
-        assert (
-            deployment["spec"]["template"]["metadata"]["labels"]["azure.workload.identity/use"]
-            == "true"
-        )
+        if name != "windops-frontend":
+            assert spec["serviceAccountName"] == name
+            labels = deployment["spec"]["template"]["metadata"]["labels"]
+            assert labels["azure.workload.identity/use"] == "true"
         for container in spec["containers"]:
-            assert container["image"] == f"{outputs['registryName']}.azurecr.io/{name}:{TAG}"
+            if name in USED_AS_IS:
+                assert container["image"].startswith("apache/apisix:")
+                assert "@sha256:" in container["image"]
+            else:
+                assert container["image"] == f"{outputs['registryName']}.azurecr.io/{name}:{TAG}"
             names = {item["name"] for item in container.get("env") or []}
             assert not names & {"WINDOPS_DATABASE_PASSWORD", "WINDOPS_EVENTS_PASSWORD"}
 
@@ -124,10 +131,12 @@ def test_key_vault_holds_every_secret_the_services_read_and_no_password(
     values = vault_values(outputs)
     elsewhere = {name for name in needed_secrets(services) if provided_elsewhere(name)}
     assert needed_secrets(services) == set(values) | {SIGNING_KEY} | elsewhere
-    # The caches' logins and the Identity Service's client come from their own steps.
+    # The caches' logins, the Identity Service's client and the gateway's admin key come from
+    # their own steps.
     caches = set(azure_services.cache_values(json.loads(azure_stores.new_redis_passwords())))
     assert {n for n in elsewhere if "-cache--" in n} <= caches
-    assert {n for n in elsewhere if "-cache--" not in n} == azure_services.SEEDED
+    others = {n for n in elsewhere if "-cache--" not in n}
+    assert others == azure_services.SEEDED | {azure_gateway.ADMIN_KEY}
     assert values["windops-audit-database--username"] == "id-windops-audit"
     assert values["windops-audit-database--database"] == "windops_audit"
     assert values["windops-audit-database--host"] == outputs["postgresHost"]

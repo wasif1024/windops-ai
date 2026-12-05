@@ -718,7 +718,7 @@ def prove(config: dict[str, Any]) -> int:
         raise AzureError("Events on the deployed Service Bus failed their contract")
     from scripts.setup.azure_platform import prove_platform
 
-    prove_platform(outputs, context)
+    prove_platform(outputs, context, config)
     return 0
 
 
