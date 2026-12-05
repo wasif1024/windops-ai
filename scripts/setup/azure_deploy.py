@@ -74,7 +74,7 @@ PROVIDERS = (
 )
 # Azure Resource Manager's states for a deployment that has not finished.
 RUNNING = {"Accepted", "Running", "Canceling"}
-COST = "Compute costs about $1.20 an hour while it runs; the data group about $20 a month."
+COST = "Compute costs about $1.25 an hour while it runs; the data group about $20 a month."
 # Key Vault's data-plane roles take a few minutes to reach a new vault.
 ROLE_WAIT_SECONDS, ROLE_ATTEMPTS = 15, 20
 
@@ -733,6 +733,31 @@ def platform(config: dict[str, Any]) -> int:
     return deploy_platform(config, outputs, use_cluster(config, outputs))
 
 
+def keys(config: dict[str, Any], chosen: Sequence[str]) -> int:
+    """Put the provider keys named into Key Vault, from .env; the next deploy mounts them."""
+    from scripts.lib import settings
+    from scripts.setup.azure_services import upload_provider_keys
+
+    vault = deployed_outputs(config).get("keyVaultName")
+    if not vault:
+        raise AzureError("No Key Vault in the last deployment: run `make azure-up` first")
+    for name in upload_provider_keys(vault, settings.load(), chosen):
+        print(f"Put {name} in {vault}")
+    print("The next pipeline run gives them to the services that use them")
+    return 0
+
+
+def demo(config: dict[str, Any]) -> int:
+    """Seed the demo on the deployed platform, then wait for the simulator (ADR 0063)."""
+    from scripts.setup.azure_platform import seed_demo
+
+    outputs = deployed_outputs(config)
+    if not outputs.get("clusterName"):
+        raise AzureError("No cluster in the last deployment: run `make azure-up` first")
+    allow_this_machine(config, outputs)
+    return seed_demo(outputs, use_cluster(config, outputs))
+
+
 def logs_query(since: str, pod: str) -> str:
     """Kusto for the workloads' container logs, which Log Analytics keeps after the cluster goes."""
     if not re.fullmatch(r"\d+[mhd]", since) or not re.fullmatch(r"[a-z0-9-]*", pod):
@@ -795,7 +820,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name in ("up", "down"):
         commands.add_parser(name).add_argument("--yes", action="store_true", help="do not ask")
     commands.add_parser("platform", help="deploy the services onto the cluster")
+    commands.add_parser("demo", help="seed the demo on the deployed platform")
     commands.add_parser("prove", help="check the deployed platform")
+    keys_parser = commands.add_parser("keys", help="put provider keys from .env into Key Vault")
+    keys_parser.add_argument("settings", nargs="+", metavar="SETTING", help="like OPENAI_API_KEY")
     commands.add_parser("stop-postgres", help="stop PostgreSQL when no cluster uses it")
     logs_parser = commands.add_parser("logs", help="the cluster's logs, kept after it is deleted")
     logs_parser.add_argument("--since", default="2h", help="how far back, like 30m, 2h or 1d")
@@ -815,8 +843,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return down(config, arguments.yes)
         if arguments.command == "platform":
             return platform(config)
+        if arguments.command == "demo":
+            return demo(config)
         if arguments.command == "prove":
             return prove(config)
+        if arguments.command == "keys":
+            return keys(config, arguments.settings)
         if arguments.command == "stop-postgres":
             return stop_postgres(config)
         if arguments.command == "logs":

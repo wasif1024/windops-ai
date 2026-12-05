@@ -1,6 +1,7 @@
 """The demo seed and the smoke test (SRS 11.4, M14.5)."""
 
 import re
+import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from windops_simulator.fleet import DEMO_TURBINES
 from windops_simulator.scenarios import SCENARIOS
 
 from scripts.checks.smoke import NAMESPACES, turbines, unready
+from scripts.setup import demo_seed
 from scripts.setup.demo_seed import (
     DEMO_FAULTS,
     REPLAY,
@@ -90,3 +92,36 @@ def test_a_fleets_turbines_are_read_from_every_farm() -> None:
     }
     assert [t["turbine_id"] for t in turbines(fleet)] == ["a", "b"]
     assert turbines({}) == []
+
+
+def test_the_seeds_sql_runs_in_the_services_own_pod_with_the_statement_on_stdin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Azure has no PostgreSQL pod, and its server takes only Entra logins (ADR 0063)."""
+    calls: list[tuple[list[str], str]] = []
+
+    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        calls.append((command, options["input"]))
+        return subprocess.CompletedProcess(command, 0, "c-1|pending_review\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    fault = DEMO_FAULTS[0]
+    assert demo_seed.case_of(fault) == ("c-1", "pending_review")
+    command, statement = calls[0]
+    assert "deployment/windops-investigation" in command
+    assert command[-5:] == ["-m", "windops_migrations", "sql", "--tenant", fault.tenant]
+    assert "SELECT case_id, status FROM cases" in statement
+    assert "row_security" not in statement
+    demo_seed.hold_detector(fault, hold=True)
+    command, statement = calls[1]
+    assert "deployment/windops-fault-detection" in command
+    assert statement.startswith("INSERT INTO turbine_watch") and ";" not in statement
+
+
+def test_the_seeds_sql_says_why_it_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 1, "", "permission denied for table cases")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="permission denied"):
+        demo_seed.case_of(DEMO_FAULTS[0])

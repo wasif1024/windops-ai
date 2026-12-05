@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +15,12 @@ from scripts.setup.azure_platform import (
     DATABASE_WORKLOADS,
     LATER,
     OVERLAY,
+    OWN_CONTEXT,
     SIGNING_KEY,
     USED_AS_IS,
     WORKLOADS,
     ca_secret,
+    image_reference,
     issuer_documents,
     migration_job,
     monitoring_documents,
@@ -35,6 +38,9 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKLOADS_JSON = ROOT / "infrastructure" / "azure" / "bicep" / "generated" / "workloads.json"
 PIPELINES = ROOT / "infrastructure" / "azure" / "pipelines"
 TAG = "0123456789ab"
+# No Azure identity: the console reads no secret and calls nothing, and the simulator only sends
+# to the gateway, with device tokens the demo seed gives it.
+NO_IDENTITY = frozenset({"windops-frontend", "windops-simulator"})
 
 
 def fake_id(index: int, kind: int) -> str:
@@ -70,12 +76,21 @@ def deployments(documents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {d["metadata"]["name"]: d for d in documents if d["kind"] == "Deployment"}
 
 
-def test_it_deploys_every_service_but_the_simulator(services: Any) -> None:
-    """Steps 3 and 4: every workload of the azure overlay; the simulator comes in step 5."""
+def test_it_deploys_every_workload_of_the_overlay_the_simulator_included(
+    services: Any, outputs: dict[str, Any]
+) -> None:
+    """Steps 3 to 5: every workload of the azure overlay (ADR 0063)."""
     assert set(deployments(services)) == set(WORKLOADS)
     overlay = {d["metadata"]["name"] for d in rendered(OVERLAY) if d["kind"] == "Deployment"}
-    assert set(WORKLOADS) == overlay - LATER
-    assert {"windops-simulator"} == LATER
+    assert set(WORKLOADS) == overlay and not LATER
+    simulator = deployments(services)["windops-simulator"]["spec"]["template"]["spec"]
+    assert simulator["containers"][0]["image"] == image_reference(
+        outputs["registryName"], "windops-simulator", TAG
+    )
+    # Built from the repository's root, as `make images` builds it.
+    assert source("windops-simulator") == ROOT / "simulator"
+    assert "windops-simulator" not in OWN_CONTEXT and "windops-simulator" in BUILT
+    assert "windops-simulator" not in DATABASE_WORKLOADS
     assert {"windops-gateway", "windops-frontend"} <= set(WORKLOADS)
     # We build all but the gateway, which runs APISIX's own image.
     assert set(BUILT) == set(WORKLOADS) - USED_AS_IS == set(WORKLOADS) - {"windops-gateway"}
@@ -91,11 +106,11 @@ def test_it_deploys_every_service_but_the_simulator(services: Any) -> None:
     )
     for workload in DATABASE_WORKLOADS:
         assert (source(workload) / "deploy" / "migrate-job.yaml").is_file(), workload
-    # Each one has its service account for Workload ID, and its SecretProviderClass, but the
-    # console, which reads no secret and calls nothing.
+    # Each one has its service account for Workload ID, and its SecretProviderClass, but those
+    # that use no Azure service.
     for kind in ("ServiceAccount", "SecretProviderClass"):
         names = {d["metadata"]["name"] for d in services if d["kind"] == kind}
-        assert names == set(WORKLOADS) - {"windops-frontend"}, kind
+        assert names == set(WORKLOADS) - NO_IDENTITY, kind
 
 
 def test_mcp_servers_are_built_from_their_own_directories() -> None:
@@ -111,7 +126,7 @@ def test_every_placeholder_is_filled_and_images_come_from_the_registry(
     assert "${AZURE_" not in text
     for name, deployment in deployments(services).items():
         spec = deployment["spec"]["template"]["spec"]
-        if name != "windops-frontend":
+        if name not in NO_IDENTITY:
             assert spec["serviceAccountName"] == name
             labels = deployment["spec"]["template"]["metadata"]["labels"]
             assert labels["azure.workload.identity/use"] == "true"
@@ -218,14 +233,16 @@ def test_the_collector_is_filled_in_for_application_insights(outputs: dict[str, 
     assert ("ConfigMap", "kube-system") in namespaces  # managed Prometheus's scrape job
 
 
-def test_the_pipeline_deploys_the_platform_between_deploy_and_prove() -> None:
+def test_the_pipeline_deploys_the_platform_then_seeds_the_demo_before_prove() -> None:
     text = (PIPELINES / "azure-pipelines.yml").read_text()
     order = [
         text.index(f"- stage: {name}")
-        for name in ("Validate", "Deploy", "Platform", "Prove", "RemoveCompute")
+        for name in ("Validate", "Deploy", "Platform", "Demo", "Prove", "RemoveCompute")
     ]
     assert order == sorted(order)
-    assert "azure_deploy platform" in text and "dependsOn: [Deploy, Platform, Prove]" in text
+    assert "azure_deploy platform" in text and "azure_deploy demo" in text
+    # The compute goes whichever of them failed.
+    assert "dependsOn: [Deploy, Platform, Demo, Prove]" in text
     assert "tests/test_azure_platform.py" in text
 
 
@@ -420,3 +437,43 @@ def test_logs_read_the_workloads_from_log_analytics_and_refuse_injection() -> No
     for since, pod in (("2h; drop", ""), ("2h", "x' or 1==1 //"), ("forever", "")):
         with pytest.raises(azure_deploy.AzureError):
             azure_deploy.logs_query(since, pod)
+
+
+def test_the_deploy_does_not_wait_for_the_simulator_but_the_demo_stage_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It is ready only once the demo seed has given its turbines devices (ADR 0063)."""
+    assert {"windops-simulator"} == azure_platform.AFTER_THE_SEED
+    text = Path(azure_platform.__file__).read_text()
+    assert "if name in AFTER_THE_SEED:\n            continue" in text
+    seeded: list[dict[str, str]] = []
+    calls: list[tuple[str, ...]] = []
+
+    def run(command: list[str], **options: Any) -> Any:
+        seeded.append(options["env"])
+        assert command[1:] == ["-m", "scripts.setup.demo_seed"]
+        return subprocess.CompletedProcess(command, 0)
+
+    def kubectl(context: str, *arguments: str, **_: Any) -> str:
+        calls.append(arguments)
+        return ""
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(azure_platform, "kubectl", kubectl)
+    outputs = {"gatewayFqdn": "windops.example"}
+    assert azure_platform.seed_demo(outputs, "windops-aks-staging") == 0
+    # The seed runs against the cluster, with the public address the console is reached at.
+    assert seeded[0]["WINDOPS_KUBE_CONTEXT"] == "windops-aks-staging"
+    assert seeded[0]["WINDOPS_PUBLIC_URL"] == "https://windops.example"
+    assert [c[:3] for c in calls] == [
+        ("rollout", "restart", "deployment/windops-simulator"),
+        ("rollout", "status", "deployment/windops-simulator"),
+    ]
+
+
+def test_a_failed_demo_seed_stops_the_stage(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 1)
+    )
+    with pytest.raises(azure_deploy.AzureError, match="demo seed failed"):
+        azure_platform.seed_demo({"gatewayFqdn": "windops.example"}, "context")

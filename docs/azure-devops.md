@@ -17,6 +17,7 @@ only value that allows plaintext gRPC.
 | Validate | The Azure tests, and a `what-if` of every change. Creates nothing | $0 |
 | Deploy | `make azure-up`, after someone approves the `windops-staging` environment | $1.25 an hour from here |
 | Platform | `make azure-platform`: builds the services' images and pushes them to the registry, writes their settings to Key Vault, installs cert-manager with the internal CA, deploys the Collector, gives each service its database and Entra login, runs the migrations, then deploys the gateway, console and services, and loads the gateway's routes | |
+| Demo | `make azure-demo`: the demo seed against AKS, as `make seed-demo` runs locally: roles, tenants, assets, devices, documents and a rehearsed case in each demo tenant, then the simulator ([ADR 0063](adr/0063-the-demo-seeded-on-aks.md)) | |
 | Prove | The AKS nodes are Ready, events pass their five-scenario contract on Service Bus, and the services prove Workload ID, Key Vault, mutual TLS and Application Insights (below) | |
 | Remove compute | `make azure-down`, when Prove or Deploy failed and when the run was cancelled, so no vCPU is left running | back to about $20 a month |
 
