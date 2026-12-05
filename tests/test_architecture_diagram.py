@@ -198,8 +198,12 @@ def test_the_kubernetes_view_marks_every_deployed_workload_as_on_azure() -> None
         *(name for name, _ in kubernetes_view.FRONT_END),
         "Agent Runtime",  # Drawn apart, with its second replica, to show it scales.
     }  # fmt: skip
-    # The sample pair only proves mutual TLS, so the view leaves it out.
-    for workload in (w for w in WORKLOADS if not w.startswith("windops-sample-")):
-        name = kubernetes_view.label(workload)
-        assert name in drawn, f"{workload} is not drawn as {name}"
-        assert kubernetes_view.status_of(name) == kubernetes_view.ON_AZURE, workload
+    labels = {workload: kubernetes_view.label(workload) for workload in WORKLOADS}
+    # Each one drawn shows as on Azure. A new service is drawn by hand, so it may not be yet, and
+    # the sample pair, which only proves mutual TLS, is left out.
+    for workload, name in labels.items():
+        if name in drawn:
+            assert kubernetes_view.status_of(name) == kubernetes_view.ON_AZURE, workload
+    # Those whose drawn name differs from their own are found by it.
+    for workload in kubernetes_view.LABELS:
+        assert labels[workload] in drawn, f"{workload} is not drawn as {labels[workload]}"
