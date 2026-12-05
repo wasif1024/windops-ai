@@ -88,7 +88,12 @@ def test_azure_loads_the_routes_with_the_admin_key_from_key_vault(
 ) -> None:
     used: list[str] = []
     monkeypatch.setattr(azure_routes, "az", lambda *arguments: "the-key\n")
-    monkeypatch.setattr(gateway_routes, "apply_all", lambda key: used.append(key) or 0)
+
+    def apply_all(key: str) -> int:
+        used.append(key)
+        return 0
+
+    monkeypatch.setattr(gateway_routes, "apply_all", apply_all)
     assert azure_routes.main(["kv"]) == 0
     assert used == ["the-key"]
 
