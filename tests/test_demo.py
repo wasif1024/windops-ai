@@ -125,3 +125,33 @@ def test_the_seeds_sql_says_why_it_failed(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(RuntimeError, match="permission denied"):
         demo_seed.case_of(DEMO_FAULTS[0])
+
+
+def test_on_azure_the_seed_takes_its_secrets_from_its_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Azure keeps them only in Key Vault, and the deploy passes them in (ADR 0063)."""
+    from scripts.checks.fleet import asset
+    from scripts.setup import identity_seed
+
+    def no_cluster(*_: Any, **__: Any) -> Any:
+        raise AssertionError("read from the cluster or a file")
+
+    monkeypatch.setattr(asset, "kubectl", no_cluster)
+    monkeypatch.setattr(identity_seed, "read_passwords", no_cluster)
+    monkeypatch.setenv("WINDOPS_INTERNAL_SIGNING_KEY", "signing")
+    monkeypatch.setenv("WINDOPS_KEYCLOAK_ADMIN_PASSWORD", "admin")
+    assert asset.signing_key() == "signing"
+    assert identity_seed.admin_password() == "admin"
+
+
+def test_locally_the_seed_reads_the_password_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from scripts.setup import identity_seed
+
+    secrets_file = tmp_path / "secrets.local.keycloak.env"
+    secrets_file.write_text("password=from-the-file\n")
+    monkeypatch.delenv("WINDOPS_KEYCLOAK_ADMIN_PASSWORD", raising=False)
+    monkeypatch.setattr(identity_seed, "ADMIN_SECRET_FILE", secrets_file)
+    assert identity_seed.admin_password() == "from-the-file"

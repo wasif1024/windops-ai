@@ -7,6 +7,7 @@ make identity-seed
 import base64
 import contextlib
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -44,6 +45,8 @@ PASSWORD_LEVEL_SECONDS = 36000
 ADMIN_REQUIRED_ACTIONS = ["CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES"]
 LOCAL = Path(__file__).resolve().parents[2] / "infrastructure" / "minikube"
 ADMIN_SECRET_FILE = LOCAL / "secrets.local.keycloak.env"
+# On Azure the admin password is in Key Vault, and the deploy passes it in this variable.
+ADMIN_PASSWORD_VARIABLE = "WINDOPS_KEYCLOAK_ADMIN_PASSWORD"  # noqa: S105  # A name.
 # Synthetic tenants (SRS 1). The alias becomes the tenant ID in every token. The evaluation
 # tenant is where the regression runs, on recorded external sources (EVL-001, M12.6), so the demo
 # tenants always see the live ones.
@@ -408,6 +411,11 @@ class _AdminLogin(httpx.Auth):
         if response.status_code == 401:
             request.headers["Authorization"] = f"Bearer {self._fresh()}"
             yield request
+
+
+def admin_password() -> str:
+    """Keycloak's admin password: as the Azure deploy passes it, or from `make secrets`' file."""
+    return os.environ.get(ADMIN_PASSWORD_VARIABLE) or read_passwords(ADMIN_SECRET_FILE)["password"]
 
 
 def admin_client(base: str, password: str) -> httpx.Client:
