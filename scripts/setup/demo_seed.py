@@ -57,6 +57,9 @@ REPLAY = timedelta(hours=2)
 CASE_SECONDS = 900
 REVIEW_SECONDS = 900
 WAITING = ("pending_review",)
+# A service may refuse calls for a while after a deploy: its breaker stays open 30 s.
+SETTLING_SECONDS = 120
+SETTLING_PAUSE = 10
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,21 @@ def case_of(fault: DemoFault) -> tuple[str, str] | None:
     return (found[0][0], found[0][1]) if found else None
 
 
+def patient(caller: Caller, method: str, request: Any, tenant: str) -> Any:
+    """A call as the seed's administrator, tried again while the service is unavailable, as
+    services just deployed can be: their breakers open while their dependencies start."""
+    deadline = time.monotonic() + SETTLING_SECONDS
+    while True:
+        try:
+            return caller.call(method, request, ADMIN, tenant)
+        except grpc.RpcError as error:
+            if error.code() != grpc.StatusCode.UNAVAILABLE or time.monotonic() > deadline:
+                raise
+            info(f"{method} was unavailable ({error.details()}); trying again in "
+                 f"{SETTLING_PAUSE} s")  # fmt: skip
+            time.sleep(SETTLING_PAUSE)
+
+
 def sibling(fault: DemoFault) -> Any:
     """A demo turbine in the same farm, for its place and model."""
     return next(t for t in DEMO_TURBINES if t.wind_farm_id == fault.farm)
@@ -119,7 +137,7 @@ def sibling(fault: DemoFault) -> Any:
 def make_turbine(assets: Caller, fault: DemoFault) -> None:
     near = sibling(fault)
     try:
-        assets.call("CreateTurbine", asset_pb2.CreateTurbineRequest(
+        patient(assets, "CreateTurbine", asset_pb2.CreateTurbineRequest(
             turbine_id=fault.turbine, wind_farm_id=fault.farm, name=fault.name,
             location=asset_pb2.Location(latitude=near.latitude + 0.05, longitude=near.longitude),
             model=asset_pb2.TurbineModel(manufacturer="WindOps Synthetic",
@@ -127,7 +145,7 @@ def make_turbine(assets: Caller, fault: DemoFault) -> None:
                                                f"{near.rotor_diameter_m:.0f}",
                                          rated_power_kw=near.rated_power_kw,
                                          rotor_diameter_m=near.rotor_diameter_m),
-        ), ADMIN, fault.tenant)  # fmt: skip
+        ), fault.tenant)  # fmt: skip
     except grpc.RpcError as error:
         if error.code() != grpc.StatusCode.ALREADY_EXISTS:
             raise
@@ -164,10 +182,10 @@ def deliveries(fault: DemoFault, end: datetime) -> list[Any]:
 
 def replay(telemetry: Caller, fault: DemoFault) -> None:
     """Send the replay with a fresh device credential."""
-    made = telemetry.call(
-        "CreateDeviceCredential",
+    made = patient(
+        telemetry, "CreateDeviceCredential",
         telemetry_pb2.CreateDeviceCredentialRequest(turbine_id=fault.turbine),
-        ADMIN, fault.tenant,
+        fault.tenant,
     )  # fmt: skip
     items = deliveries(fault, datetime.now(UTC).replace(microsecond=0))
     context = ssl.create_default_context(cafile=authority_file())
@@ -180,17 +198,17 @@ def replay(telemetry: Caller, fault: DemoFault) -> None:
 
 def revoke_devices(telemetry: Caller, fault: DemoFault) -> int:
     """Revoke every working credential the demo turbine has: its device is gone."""
-    listed = telemetry.call(
-        "ListDeviceCredentials",
+    listed = patient(
+        telemetry, "ListDeviceCredentials",
         telemetry_pb2.ListDeviceCredentialsRequest(turbine_id=fault.turbine),
-        ADMIN, fault.tenant,
+        fault.tenant,
     )  # fmt: skip
     working = [c.device_id for c in listed.credentials if not c.HasField("revoked_at")]
     for device in working:
-        telemetry.call(
-            "RevokeDeviceCredential",
+        patient(
+            telemetry, "RevokeDeviceCredential",
             telemetry_pb2.RevokeDeviceCredentialRequest(device_id=device),
-            ADMIN, fault.tenant,
+            fault.tenant,
         )  # fmt: skip
     return len(working)
 

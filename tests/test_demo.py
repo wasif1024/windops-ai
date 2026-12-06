@@ -2,10 +2,12 @@
 
 import re
 import subprocess
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import grpc
 import pytest
 from windops_simulator.fleet import DEMO_TURBINES
 from windops_simulator.scenarios import SCENARIOS
@@ -155,3 +157,53 @@ def test_locally_the_seed_reads_the_password_file(
     monkeypatch.delenv("WINDOPS_KEYCLOAK_ADMIN_PASSWORD", raising=False)
     monkeypatch.setattr(identity_seed, "ADMIN_SECRET_FILE", secrets_file)
     assert identity_seed.admin_password() == "from-the-file"
+
+
+class Refused(grpc.RpcError):
+    def __init__(self, code: grpc.StatusCode) -> None:
+        self._code = code
+
+    def code(self) -> grpc.StatusCode:
+        return self._code
+
+    def details(self) -> str:
+        return "The Asset Service cannot be reached right now"
+
+
+class Answering:
+    """A Caller whose first answers are refusals."""
+
+    def __init__(self, *refusals: grpc.StatusCode) -> None:
+        self.refusals, self.calls = list(refusals), 0
+
+    def call(self, method: str, request: Any, user: str, tenant: str) -> str:
+        self.calls += 1
+        if self.refusals:
+            raise Refused(self.refusals.pop(0))
+        return f"{method} as {user} in {tenant}"
+
+
+def test_the_seed_waits_out_a_service_that_is_still_settling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Just after a deploy a breaker can be open for 30 s, as on AKS (ADR 0063)."""
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    caller = Answering(grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.UNAVAILABLE)
+    answer = demo_seed.patient(caller, "GetTurbine", None, "north-sea")  # type: ignore[arg-type]
+    assert answer == f"GetTurbine as {demo_seed.ADMIN} in north-sea"
+    assert caller.calls == 3
+
+
+def test_the_seed_does_not_retry_a_refusal_or_wait_forever(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    denied = Answering(grpc.StatusCode.PERMISSION_DENIED)
+    with pytest.raises(grpc.RpcError):
+        demo_seed.patient(denied, "GetTurbine", None, "north-sea")  # type: ignore[arg-type]
+    assert denied.calls == 1
+    monkeypatch.setattr(demo_seed, "SETTLING_SECONDS", -1)
+    down = Answering(grpc.StatusCode.UNAVAILABLE)
+    with pytest.raises(grpc.RpcError):
+        demo_seed.patient(down, "GetTurbine", None, "north-sea")  # type: ignore[arg-type]
+    assert down.calls == 1

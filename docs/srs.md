@@ -618,7 +618,7 @@ A shared resilience library shall wrap every gRPC client, database-adjacent netw
 
 | Setting | Starting default |
 | --- | --- |
-| Failure window | Rolling 20 calls, minimum 10 |
+| Failure window | Rolling 20 calls within 60 seconds, minimum 10 |
 | Open threshold | 50% failures or slow calls |
 | Open duration | 30 seconds, then half-open |
 | Half-open probes | 3 calls; all must succeed to close |

@@ -31,9 +31,12 @@ class BreakerConfig:
     failure_rate: float = 0.5
     open_seconds: float = 30.0
     half_open_probes: int = 3
+    # The window rolls in time as well: a result older than this no longer counts. Otherwise
+    # failures while a dependency started could open the breaker minutes later, on a success.
+    window_seconds: float = 60.0
 
     def __post_init__(self) -> None:
-        if self.slow_call_seconds <= 0 or self.open_seconds <= 0:
+        if self.slow_call_seconds <= 0 or self.open_seconds <= 0 or self.window_seconds <= 0:
             raise ValueError("Breaker durations must be positive")
         if not 0 < self.minimum_calls <= self.window_size:
             raise ValueError("minimum_calls must be between 1 and window_size")
@@ -73,7 +76,8 @@ class CircuitBreaker:
         self._clock = clock
         self._on_state_change = on_state_change
         self._state = BreakerState.CLOSED
-        self._outcomes: deque[bool] = deque(maxlen=config.window_size)
+        # (when, healthy) for the latest calls, within window_size and window_seconds.
+        self._outcomes: deque[tuple[float, bool]] = deque(maxlen=config.window_size)
         self._opened_at = 0.0
         self._probes_started = 0
         self._probes_succeeded = 0
@@ -146,9 +150,12 @@ class CircuitBreaker:
             if self._probes_succeeded >= self._config.half_open_probes:
                 self._transition(BreakerState.CLOSED)
             return
-        self._outcomes.append(healthy)
+        now = self._clock()
+        while self._outcomes and now - self._outcomes[0][0] >= self._config.window_seconds:
+            self._outcomes.popleft()
+        self._outcomes.append((now, healthy))
         if len(self._outcomes) >= self._config.minimum_calls:
-            failures = self._outcomes.count(False)
+            failures = sum(not ok for _, ok in self._outcomes)
             if failures / len(self._outcomes) >= self._config.failure_rate:
                 self._transition(BreakerState.OPEN)
 

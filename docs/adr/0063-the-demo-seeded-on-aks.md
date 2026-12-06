@@ -35,6 +35,14 @@ into the pods that use them. The Demo stage reads them there and passes them in 
 command line: `WINDOPS_KEYCLOAK_ADMIN_PASSWORD` and `WINDOPS_INTERNAL_SIGNING_KEY`. With neither set, the seed reads
 them as before. The first run stopped here, at the demo users' roles.
 
+**A breaker's window rolls in time too, and the seed waits out a service still settling.** The second run stopped at
+the first call that needed Telemetry to ask Asset about a turbine. As the services started, the Evaluation Service
+had called Asset while Authorization was not yet reachable: nine failed checks, below the breaker's minimum of ten
+calls, so it stayed closed. Five minutes later the seed's first call succeeded, was the tenth, and nine of ten had
+failed: the breaker opened on a success, for 30 seconds, and refused the seed's next call. A call's result now counts
+for 60 seconds (`window_seconds`), within the SRS's rolling 20 calls. The seed also tries an unavailable call again,
+for up to two minutes, as a client of services just deployed should.
+
 **Provider keys go into Key Vault only by name:** `make azure-keys KEYS="OPENAI_API_KEY TAVILY_API_KEY
 LANGSMITH_API_KEY"` reads them from `.env` and stores them through standard input, under the local Secret's name. The
 deploy already mounts any it finds, only in the pod that uses it. With no Anthropic key, investigations run
