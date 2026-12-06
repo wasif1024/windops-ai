@@ -41,6 +41,26 @@ def test_defaults_match_the_srs() -> None:
     assert config.failure_rate == 0.5
     assert config.open_seconds == 30.0
     assert config.half_open_probes == 3
+    assert config.window_seconds == 60.0
+
+
+def test_old_failures_do_not_open_the_breaker_on_a_later_success() -> None:
+    """Nine calls failed as a service started; a success minutes later must not open it."""
+    clock = FakeClock()
+    breaker = make_breaker(clock)
+    run_calls(breaker, *[fail] * 9)
+    clock.advance(300)
+    run_calls(breaker, succeed)
+    assert breaker.state is BreakerState.CLOSED
+
+
+def test_failures_within_the_window_still_open_it() -> None:
+    clock = FakeClock()
+    breaker = make_breaker(clock)
+    for _ in range(10):
+        run_calls(breaker, fail)
+        clock.advance(5)
+    assert breaker.state is BreakerState.OPEN
 
 
 def test_stays_closed_below_the_minimum_calls() -> None:
