@@ -248,7 +248,9 @@ the platform onto it, proves it, and deletes the compute again:
   traces use their real providers once `make azure-keys` has put their keys in Key Vault; Claude stays on the
   rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)). Its first run stopped at the demo users' roles,
   reading Keycloak's admin password from a local file; on Azure it and the signing key now come from Key Vault. The
-  second stopped when a circuit breaker opened on old startup failures; a result now counts for 60 seconds.
+  second stopped when a circuit breaker opened on old startup failures; a result now counts for 60 seconds. The third
+  found 9 of 15 Service Bus subscriptions with no rule, so their events were dropped; each deploy now gives every
+  subscription exactly its own rule and fails otherwise ([ADR 0064](docs/adr/0064-one-rule-on-each-servicebus-subscription.md)).
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
   password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
   workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do

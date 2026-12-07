@@ -484,6 +484,7 @@ def up(config: dict[str, Any], assume_yes: bool) -> int:
         gatewayCertificateUri=certificate, gatewayTrustedRootCertificate=trusted_root,
     )  # fmt: skip
     path = save_outputs(config["environment"], outputs)
+    keep_one_rule_each(config, outputs)
     context = use_cluster(config, outputs)
     print(f"Done. Outputs in {path.relative_to(REPOSITORY)}; kubectl context {context}.")
     print(f"Gateway: https://{outputs['gatewayFqdn']}. Run `make azure-down` when finished.")
@@ -692,6 +693,23 @@ def allow_this_machine(config: dict[str, Any], outputs: dict[str, Any]) -> None:
     time.sleep(30)
 
 
+def servicebus_place(config: dict[str, Any], outputs: dict[str, Any]) -> list[str]:
+    from scripts.setup.azure_servicebus import where
+
+    namespace = outputs["serviceBusNamespace"].split(".", 1)[0]
+    return where(namespace, f"rg-windops-{config['environment']}-data", config["subscription"])
+
+
+def keep_one_rule_each(config: dict[str, Any], outputs: dict[str, Any]) -> None:
+    """Each Service Bus subscription with exactly its own rule, or the deploy fails (ADR 0064)."""
+    from scripts.setup.azure_servicebus import keep_one_rule
+
+    print("Checking each Service Bus subscription's rule")
+    wrong = keep_one_rule(az, az_json, servicebus_place(config, outputs))
+    if wrong:
+        raise AzureError("Service Bus subscriptions without their rule: " + "; ".join(wrong))
+
+
 def prove(config: dict[str, Any]) -> int:
     """What the pipeline checks once the platform is up: the nodes, events on Service Bus, and
     the services, with Workload ID, Key Vault, mutual TLS and Application Insights."""
@@ -708,6 +726,12 @@ def prove(config: dict[str, Any]) -> int:
     if nodes.returncode != 0 or len(ready) < 2:
         raise AzureError(f"The cluster's two nodes are not Ready: {nodes.stderr or nodes.stdout}")
     print(f"PASS {len(ready)} AKS nodes are Ready")
+    from scripts.setup.azure_servicebus import problems
+
+    wrong = problems(az_json, servicebus_place(config, outputs))
+    if wrong:
+        raise AzureError("Service Bus subscriptions without their rule: " + "; ".join(wrong))
+    print("PASS each Service Bus subscription has exactly its own rule, so receives its events")
     # The same five-scenario contract NATS passes, on the deployed namespace (M4A.3).
     check = subprocess.run(
         [sys.executable, "-m", "scripts.checks.data.servicebus"],

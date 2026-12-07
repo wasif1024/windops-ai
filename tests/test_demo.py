@@ -118,6 +118,8 @@ def test_the_seeds_sql_runs_in_the_services_own_pod_with_the_statement_on_stdin(
     command, statement = calls[1]
     assert "deployment/windops-fault-detection" in command
     assert statement.startswith("INSERT INTO turbine_watch") and ";" not in statement
+    # A row left by an earlier, failed seed is seen now, or it is too old to stream.
+    assert "DO UPDATE SET last_seen_at = now()" in statement
 
 
 def test_the_seeds_sql_says_why_it_failed(monkeypatch: pytest.MonkeyPatch) -> None:
