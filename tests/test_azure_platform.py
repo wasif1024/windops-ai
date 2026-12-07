@@ -282,14 +282,24 @@ def test_postgresql_is_stopped_when_no_cluster_uses_it(monkeypatch: pytest.Monke
 
 
 def test_the_images_are_built_for_the_nodes_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.setup import azure_signing
+
     commands: list[list[str]] = []
     monkeypatch.setattr(azure_platform, "az", lambda *_: "")
+    monkeypatch.setattr(azure_signing, "ensure_key", lambda vault: commands.append(["key", vault]))
+
+    def publish(reference: str, vault: str) -> str:
+        commands.append(["publish", reference, vault])
+        return "sha256:a"
+
+    monkeypatch.setattr(azure_signing, "publish", publish)
     monkeypatch.setattr("subprocess.run", lambda command, **_: commands.append(command))
-    azure_platform.push_images("crwindops", TAG, ["windops-audit"])
-    build, push, remove = commands
+    azure_platform.push_images("crwindops", TAG, "kv", ["windops-audit"])
+    key, build, published, remove = commands
+    assert key == ["key", "kv"]
     assert build[:2] == ["docker", "build"] and "linux/amd64" in build
     assert build[build.index("--file") + 1].endswith("services/audit-service/Dockerfile")
-    assert push == ["docker", "push", "--quiet", f"crwindops.azurecr.io/windops-audit:{TAG}"]
+    assert published == ["publish", f"crwindops.azurecr.io/windops-audit:{TAG}", "kv"]
     assert remove == ["docker", "image", "rm", f"crwindops.azurecr.io/windops-audit:{TAG}"]
 
 
@@ -444,7 +454,7 @@ def test_each_image_leaves_the_agent_once_the_registry_has_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A hosted agent's disk holds about 14 GB, and the images alone fill it."""
-    from scripts.setup import azure_keycloak
+    from scripts.setup import azure_keycloak, azure_signing
 
     commands: list[list[str]] = []
 
@@ -452,11 +462,17 @@ def test_each_image_leaves_the_agent_once_the_registry_has_it(
         commands.append(command)
 
     monkeypatch.setattr(subprocess, "run", run)
-    azure_platform.build_and_push("acr", TAG, "windops-asset")
-    azure_keycloak.push_image("acr", TAG)
+
+    def publish(reference: str, vault: str) -> str:
+        commands.append(["scan, push and sign", reference, vault])
+        return "sha256:a"
+
+    monkeypatch.setattr(azure_signing, "publish", publish)
+    azure_platform.build_and_push("acr", TAG, "windops-asset", "kv")
+    azure_keycloak.push_image("acr", TAG, "kv")
     for reference in (f"acr.azurecr.io/windops-asset:{TAG}", azure_keycloak.image("acr", TAG)):
         steps = [c[:3] for c in commands if reference in c]
-        assert steps == [["docker", "build", "--quiet"], ["docker", "push", "--quiet"],
+        assert steps == [["docker", "build", "--quiet"], ["scan, push and sign", reference, "kv"],
                          ["docker", "image", "rm"]], reference  # fmt: skip
 
 

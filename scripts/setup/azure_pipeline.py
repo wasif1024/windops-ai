@@ -18,14 +18,22 @@ Both are accepted. This makes, with your az login:
 
 It prints the values to paste back into the service connection and the windops-staging variable
 group. It asks before creating anything.
+
+When the Bicep grants a new role, the condition must name it too, or the deploy is refused:
+
+    make azure-pipeline-roles
+
+rewrites the condition from the roles the Bicep uses now, again only after asking.
 """
 
 import argparse
 import json
 import re
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from scripts.lib import settings
 from scripts.setup.azure_deploy import AzureError, az, az_json, confirm
@@ -80,11 +88,57 @@ def assignment_condition(roles: Sequence[str]) -> str:
     )
 
 
+def with_condition(assignment: dict[str, Any], roles: Sequence[str]) -> dict[str, Any]:
+    """The role assignment, its condition naming exactly these roles."""
+    return {**assignment, "condition": assignment_condition(roles), "conditionVersion": "2.0"}
+
+
+def refresh_roles(subscription: str) -> int:
+    """Let the pipeline grant exactly the roles the Bicep uses now, and no others."""
+    principal = az("identity", "show", "--name", IDENTITY, "--resource-group", GROUP,
+                   "--subscription", subscription, "--query", "principalId",
+                   "--output", "tsv")  # fmt: skip
+    scope = f"/subscriptions/{subscription}"
+    found = az_json("role", "assignment", "list", "--assignee", principal, "--role",
+                    RBAC_ADMINISTRATOR, "--scope", scope)  # fmt: skip
+    if len(found) != 1:
+        raise AzureError(
+            f"Expected one Role Based Access Control Administrator, found {len(found)}"
+        )
+    roles = bicep_roles()
+    current = set(re.findall(GUID, found[0].get("condition") or ""))
+    added, removed = sorted(set(roles) - current), sorted(current - set(roles))
+    if not added and not removed:
+        print(f"{IDENTITY} may already grant exactly the {len(roles)} roles the Bicep uses")
+        return 0
+    print(
+        f"{IDENTITY} may then also grant {added or 'nothing more'}, and no longer {removed or '-'}"
+    )
+    confirm("Change the condition?")
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as file:
+        json.dump(with_condition(found[0], roles), file)
+    try:
+        az("role", "assignment", "update", "--role-assignment", f"@{file.name}", "--output", "none")
+    finally:
+        Path(file.name).unlink()
+    print(f"{IDENTITY} may grant the {len(roles)} roles the Bicep uses")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--issuer", help="from the service connection (or AZURE_PIPELINE_ISSUER)")
     parser.add_argument("--subject", help="from the service connection (or AZURE_PIPELINE_SUBJECT)")
+    parser.add_argument("--refresh-roles", action="store_true",
+                        help="rewrite the role-granting condition from the Bicep")  # fmt: skip
     arguments = parser.parse_args(argv)
+    if arguments.refresh_roles:
+        try:
+            settings.load()
+            return refresh_roles(settings.get("AZURE_SUBSCRIPTION_ID"))
+        except (AzureError, RuntimeError) as error:
+            print(error, file=sys.stderr)
+            return 1
     try:
         values = settings.load()
         subscription = settings.get("AZURE_SUBSCRIPTION_ID")

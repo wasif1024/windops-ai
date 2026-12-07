@@ -16,15 +16,18 @@ It deploys the services that prove the platform's Azure services, with no stored
 The gateway and console sit behind the WAF (ADR 0062). In order, it:
 
 1. starts PostgreSQL if `make azure-down` stopped it, as `make azure-up` does too;
-2. builds the services' images and pushes them to the registry, tagged with the commit;
-3. writes each service's settings, Redis login and the internal signing key to Key Vault;
-4. installs cert-manager, with the internal CA from Key Vault as its issuer;
-5. deploys the Collector for Application Insights, and managed Prometheus's scrape job;
-6. deploys Redis, Qdrant and etcd;
-7. runs a Job, as PostgreSQL's Entra administrator, that gives each service its database and login;
-8. deploys Keycloak and seeds its realm, which writes the Identity Service's client secrets;
-9. runs each service's migrations, signed in as the service, then deploys the services. The
-   migrations wait for step 8: each Job mounts its service's SecretProviderClass, and a name
+2. builds the services' images, scans each, pushes it to the registry, tagged with the commit,
+   and signs its digest with the key in Key Vault (ADR 0066);
+3. installs Sigstore's policy controller, so only signed images run in the windops namespaces,
+   once the network policies are in place;
+4. writes each service's settings, Redis login and the internal signing key to Key Vault;
+5. installs cert-manager, with the internal CA from Key Vault as its issuer;
+6. deploys the Collector for Application Insights, and managed Prometheus's scrape job;
+7. deploys Redis, Qdrant and etcd;
+8. runs a Job, as PostgreSQL's Entra administrator, that gives each service its database and login;
+9. deploys Keycloak and seeds its realm, which writes the Identity Service's client secrets;
+10. runs each service's migrations, signed in as the service, then deploys the services. The
+   migrations wait for step 9: each Job mounts its service's SecretProviderClass, and a name
    missing from Key Vault fails the mount.
 
 Then `seed_demo`, the pipeline's Demo stage, runs the demo seed against the cluster, as
@@ -54,6 +57,7 @@ from scripts.setup import (
     azure_gateway,
     azure_keycloak,
     azure_services,
+    azure_signing,
     azure_stores,
     run_migrations,
 )
@@ -228,7 +232,8 @@ def substitute(document: Any, values: dict[str, str]) -> Any:
 # -------------------------------------------------------------------------------------- the steps
 
 
-def build_and_push(registry: str, tag: str, workload: str) -> None:
+def build_and_push(registry: str, tag: str, workload: str, vault: str) -> None:
+    """Build the image, then scan it, push it and sign its digest (azure_signing)."""
     reference = image_reference(registry, workload, tag)
     context = source(workload) if workload in OWN_CONTEXT else REPOSITORY
     subprocess.run(
@@ -236,21 +241,23 @@ def build_and_push(registry: str, tag: str, workload: str) -> None:
          "--file", str(source(workload) / "Dockerfile"), "--tag", reference, "."],
         cwd=context, check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
-    subprocess.run(["docker", "push", "--quiet", reference], check=True, stdout=subprocess.DEVNULL)
+    digest = azure_signing.publish(reference, vault)
     # The registry has it now. A hosted agent's disk holds about 14 GB, which 29 images fill.
     subprocess.run(["docker", "image", "rm", reference], check=False, stdout=subprocess.DEVNULL)
-    print(f"Pushed {reference}", flush=True)
+    print(f"Scanned, pushed and signed {reference}@{digest}", flush=True)
 
 
-def push_images(registry: str, tag: str, workloads: Sequence[str] = BUILT) -> None:
-    """Build each workload's image for the nodes' platform, and push it, signed in with Entra.
-    Four at a time, so the platform job stays well inside its hour."""
+def push_images(registry: str, tag: str, vault: str, workloads: Sequence[str] = BUILT) -> None:
+    """Build each workload's image for the nodes' platform, scan it, push it, signed in with
+    Entra, and sign it with the key in Key Vault. Four at a time, so the platform job stays
+    inside its time."""
     from concurrent.futures import ThreadPoolExecutor
 
     az("acr", "login", "--name", registry)
+    azure_signing.ensure_key(vault)
     print(f"Building {len(workloads)} images, four at a time", flush=True)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for future in [pool.submit(build_and_push, registry, tag, w) for w in workloads]:
+        for future in [pool.submit(build_and_push, registry, tag, w, vault) for w in workloads]:
             future.result()
 
 
@@ -535,8 +542,8 @@ DATABASE_WORKLOADS = tuple(workload for workload in BUILT if has_database(worklo
 def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: str) -> int:
     registry, vault, tag = outputs["registryName"], outputs["keyVaultName"], image_tag()
     start_postgres(config)
-    push_images(registry, tag)
-    azure_keycloak.push_image(registry, tag)
+    push_images(registry, tag, vault)
+    azure_keycloak.push_image(registry, tag, vault)
     services = service_documents(outputs, registry, tag)
     print("Writing the services' settings to Key Vault")
     write_vault(vault, services, outputs)
@@ -546,6 +553,13 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     # Before anything runs in them, so every step below runs as it will be used.
     print("Applying the network policies: default-deny, then only the calls each workload makes")
     apply(context, rendered(NETWORK))
+    # Before any workload of ours, so each must run an image signed by the key (ADR 0066).
+    print("Installing the policy controller: only signed images run in the windops namespaces")
+    azure_signing.install(
+        vault, registry, outputs["imagePolicyClientId"],
+        lambda *arguments: kubectl(context, *arguments),
+        lambda documents: apply(context, documents, server_side=True), rendered,
+    )  # fmt: skip
     apply(context, settings_maps(outputs, tag))
     print("Installing cert-manager, with the internal CA from Key Vault")
     install_cert_manager(context, vault)
@@ -924,4 +938,8 @@ def prove_platform(outputs: dict[str, Any], context: str, config: dict[str, Any]
     )  # fmt: skip
     prove_realm(context, f"https://{outputs['gatewayFqdn']}/auth/realms/windops", ca)
     prove_network(context)
+    azure_signing.prove(
+        registry, image_reference(registry, DATABASE_WORKLOADS[0], tag),
+        lambda *arguments: kubectl(context, *arguments), check,
+    )  # fmt: skip
     azure_gateway.prove_edge(config, outputs, check)

@@ -3,7 +3,8 @@
 #
 #   Validate         the Azure tests, and a what-if of every change
 #   Deploy           make azure-up, once someone approves the windops-staging environment
-#   Platform         make azure-platform: the services' images, then the services on AKS
+#   Platform         make azure-platform: the services' images, each scanned and signed, then the
+#                    policy controller, which runs only signed images, then the services on AKS
 #   Demo             the demo seed against AKS, a rehearsed case in each tenant, and the simulator
 #   Prove            the nodes, Service Bus, and the services with Workload ID, Key Vault,
 #                    mutual TLS and Application Insights
@@ -41,6 +42,8 @@ trigger:
       - scripts/checks/smoke.py
       - scripts/checks/fleet/full_flow.py
       - scripts/lib/database.py
+      - scripts/setup/azure_signing.py
+      - infrastructure/security/policy-controller
       - scripts/setup/gateway_routes.py
       - infrastructure/gateway/routes
       - infrastructure/gateway/plugin-metadata
@@ -76,6 +79,15 @@ variables:
     value: windops-staging
   - name: UV_VERSION
     value: 0.12.18
+  # Trivy scans each image and cosign signs it with the key in Key Vault (ADR 0066).
+  - name: COSIGN_VERSION
+    value: 3.1.4
+  - name: COSIGN_SHA256
+    value: 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+  - name: TRIVY_VERSION
+    value: 0.76.2
+  - name: TRIVY_SHA256
+    value: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
 
 pool:
   vmImage: ubuntu-24.04
@@ -123,8 +135,8 @@ stages:
         dependsOn: Deploy
         jobs:
           - job: platform
-            # Building and pushing the images takes most of it.
-            timeoutInMinutes: 60
+            # Building, scanning and pushing the images takes most of it.
+            timeoutInMinutes: 75
             steps:
               # The hosted agent starts with about 14 GB free, and the images fill it. Toolchains
               # it comes with that nothing here uses give back over 20 GB.
@@ -135,8 +147,9 @@ stages:
                   df -h / | tail -1
                 displayName: Free the agent's disk for the image builds
               - template: templates/setup.yml
+              - template: templates/signing-tools.yml
               - task: AzureCLI@2
-                displayName: Push the images, then deploy the services onto AKS
+                displayName: Scan, push and sign the images, then deploy the services onto AKS
                 inputs:
                   azureSubscription: $(serviceConnection)
                   scriptType: bash

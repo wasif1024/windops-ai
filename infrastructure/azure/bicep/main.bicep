@@ -195,5 +195,6 @@ output tenantId string = tenant().tenantId
 // Client IDs are not secrets: the overlay's ${AZURE_CLIENT_ID_...} placeholders take them.
 output workloadClientIds array = data.outputs.workloadClientIds
 output postgresAdminClientId string = data.outputs.postgresAdminClientId
+output imagePolicyClientId string = data.outputs.imagePolicyClientId
 output applicationInsightsName string = data.outputs.applicationInsightsName
 output grafanaEndpoint string = deployCompute ? grafana!.outputs.endpoint : ''

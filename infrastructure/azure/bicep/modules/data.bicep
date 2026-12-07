@@ -29,6 +29,8 @@ var roles = {
   vaultCertificateWriter: 'a4417e6f-fecd-4de8-b567-7b0420556985'
   networkContributor: '4d97b98b-1d4f-4787-a291-c67834d212e7'
   monitoringDataReader: 'b0d8363b-8ddd-447d-831f-62ca05bff136'
+  vaultCryptoOfficer: '14b46e9e-c2b7-41b4-b07b-48a6ebf60603'
+  registryReader: '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 }
 var keyVaultName = 'kv-windops-${environment}-${suffix}'
 
@@ -184,6 +186,13 @@ resource workloadIdentities 'Microsoft.ManagedIdentity/userAssignedIdentities@20
 // Runs the in-cluster job that creates each service's database and role: PostgreSQL's Entra admin.
 resource postgresAdmin 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-windops-postgres-admin'
+  location: location
+  tags: tags
+}
+
+// Sigstore's policy controller, which reads each image's signature from the registry (ADR 0066).
+resource imagePolicy 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'id-windops-image-policy'
   location: location
   tags: tags
 }
@@ -440,10 +449,12 @@ resource gatewaySecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// Each admin, for each of the two vault roles: they make the CA and App Gateway's certificate.
+// Each admin, for each of the three vault roles: they make the CA and App Gateway's certificate,
+// and the image signing key, which the pipeline signs each image with (ADR 0066).
 var vaultGrants = flatten(map(admins, admin => [
   { admin: admin, role: roles.vaultWriter }
   { admin: admin, role: roles.vaultCertificateWriter }
+  { admin: admin, role: roles.vaultCryptoOfficer }
 ]))
 
 resource adminSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
@@ -471,6 +482,17 @@ resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
     // No admin user: the nodes pull with their own identity (access.bicep). Basic has no
     // anonymous pull either.
     adminUserEnabled: false
+  }
+}
+
+// The policy controller reads images and their signatures, and nothing else.
+resource imagePolicyPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, imagePolicy.id, roles.registryReader)
+  scope: registry
+  properties: {
+    principalId: imagePolicy.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.registryReader)
   }
 }
 
@@ -704,6 +726,7 @@ output registryName string = registry.name
 output serviceBusHost string = '${serviceBus.name}.servicebus.windows.net'
 output postgresHost string = postgres.properties.fullyQualifiedDomainName
 output postgresAdminClientId string = postgresAdmin.properties.clientId
+output imagePolicyClientId string = imagePolicy.properties.clientId
 output applicationInsightsName string = insights.name
 output prometheusWorkspaceName string = prometheus.name
 output workloadClientIds array = [

@@ -156,6 +156,7 @@ ROLE_GUIDS = {
     "22926164-76b3-42b3-bc55-97df8dab3e41",
     "b1ff04bb-8a4e-4dc4-8eb5-8693973ce19b",
     "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+    "14b46e9e-c2b7-41b4-b07b-48a6ebf60603",
 }
 
 
@@ -428,3 +429,30 @@ def test_key_vault_lets_only_trusted_services_past_its_firewall() -> None:
     assert "defaultAction: 'Deny'" in acls
     assert "bypass: 'AzureServices'" in acls
     assert "guid(vault.id, gatewayIdentity.id, roles.vaultReader)" in data
+
+
+def test_a_new_role_in_the_bicep_is_added_to_the_condition_only_when_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json as json_
+    from pathlib import Path as Path_
+
+    from scripts.setup import azure_pipeline
+
+    old = azure_pipeline.assignment_condition(azure_pipeline.bicep_roles()[:-1])
+    written: list[dict[str, str]] = []
+    asked: list[str] = []
+
+    def az(*arguments: str) -> str:
+        if arguments[:3] == ("role", "assignment", "update"):
+            written.append(json_.loads(Path_(arguments[4].removeprefix("@")).read_text()))
+        return "principal"
+
+    monkeypatch.setattr(azure_pipeline, "az", az)
+    monkeypatch.setattr(azure_pipeline, "az_json", lambda *_: [{"id": "a", "condition": old}])
+    monkeypatch.setattr(azure_pipeline, "confirm", asked.append)
+    assert azure_pipeline.refresh_roles("sub") == 0
+    assert asked and written[0]["id"] == "a" and written[0]["conditionVersion"] == "2.0"
+    assert set(azure_pipeline.bicep_roles()) <= set(
+        re.findall(azure_pipeline.GUID, written[0]["condition"])
+    )
