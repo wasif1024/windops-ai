@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from scripts.checks import smoke
@@ -13,6 +14,7 @@ from scripts.lib import database
 from scripts.setup import identity_seed
 
 ROOT = Path(__file__).resolve().parent.parent
+REAL_CLIENT = httpx.Client
 PIPELINE = (ROOT / "infrastructure/azure/pipelines/azure-pipelines.yml").read_text()
 
 
@@ -114,8 +116,6 @@ def test_only_our_critical_alerts_still_firing_on_azure_count() -> None:
 def test_on_azure_prometheus_is_asked_at_its_query_address_with_a_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import httpx
-
     asked: list[tuple[str, dict[str, str], dict[str, str]]] = []
 
     def post(url: str, **options: Any) -> httpx.Response:
@@ -179,3 +179,39 @@ def test_the_pipeline_and_the_operator_may_read_managed_prometheus() -> None:
     grant = grant[: grant.index("\n]\n")]
     assert "for admin in admins" in grant and "scope: prometheus" in grant
     assert "roles.monitoringDataReader" in grant
+
+
+def test_the_waf_lets_keycloaks_own_tokens_past_its_sql_rules_alone() -> None:
+    """Random base64url reads as SQL comments to rule 942440, so sign-ins failed at random."""
+    bicep = (ROOT / "infrastructure/azure/bicep/modules/compute.bicep").read_text()
+    for name in ("'KC_'", "'AUTH_SESSION_ID'", "'code'", "'refresh_token'", "'session_code'"):
+        assert name in bicep, name
+    policy = bicep[bicep.index("resource firewall") : bicep.index("resource gateway ")]
+    assert "for item in keycloakTokens" in policy
+    assert "ruleGroups: [{ ruleGroupName: 'SQLI' }]" in policy and "mode: 'Prevention'" in policy
+    logs = bicep[bicep.index("resource gatewayLogs") :]
+    assert "scope: gateway" in logs and "ApplicationGatewayFirewallLog" in logs
+
+
+def login_form_answered(monkeypatch: pytest.MonkeyPatch, status: int) -> str | None:
+    from scripts.checks.identity import identity
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, text='<form action="https://idp.example/login-actions/a">')
+        return httpx.Response(status, headers={"Location": "https://app.example/callback?code=c"})
+
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda **options: REAL_CLIENT(transport=httpx.MockTransport(answer), **options),
+    )  # fmt: skip
+    return identity.Realm("https://idp.example/auth").authorization_code("a@b", "p", "x")
+
+
+def test_a_refused_password_is_none_but_a_refusal_by_the_gateway_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert login_form_answered(monkeypatch, 302) == "c"
+    assert login_form_answered(monkeypatch, 200) is None
+    with pytest.raises(RuntimeError, match="answered 403"):
+        login_form_answered(monkeypatch, 403)

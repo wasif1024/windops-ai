@@ -114,8 +114,11 @@ class Realm:
                 {"username": email, "password": password, "credentialId": ""},
                 cookies,
             )
+            if answer.status_code == 200:
+                return None  # Keycloak showed the form again: the password was refused.
             if answer.status_code not in {302, 303}:
-                return None
+                # Not Keycloak's answer: the WAF (403) or the gateway's limit (429) refused it.
+                raise RuntimeError(f"The login form was answered {answer.status_code}")
             query = parse_qs(urlparse(answer.headers["Location"]).query)
             return query["code"][0] if "code" in query else None
 

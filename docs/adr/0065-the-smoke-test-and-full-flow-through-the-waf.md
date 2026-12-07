@@ -44,10 +44,34 @@ command line:
 The smoke test now also fails when no turbine reports telemetry at all, in both places: with nothing scraped, no
 series is stale, and the check would otherwise pass.
 
+### The first run: the WAF's SQL rules and Keycloak's tokens
+
+On the first run every other step passed, but the first demo operator's sign-in was refused, with no
+trace: the login page loaded, and the form's post was not answered by Keycloak. The page is the one
+request without cookies. The post carries Keycloak's session cookies, long random base64url, and the
+default rule set's SQL rules read those as SQL: rule 942440 takes `--` followed later by `-` as a
+comment, which random base64url of a cookie's length holds 8 to 30% of the time, and rule 942430
+counts twelve hyphens as too many special characters, as in every authorization code, which joins
+three UUIDs. Browsers would have been refused at random too, and so would token refreshes.
+
+Keycloak only compares these values, signed, and never puts them into SQL. So the WAF policy now
+excludes them from the `SQLI` rule group alone, by name: cookies starting `KC_`, `KEYCLOAK_` and
+`AUTH_SESSION_ID`, and the arguments `session_code`, `execution`, `tab_id`, `client_data`, the
+password fields Keycloak hashes, `code`, `code_verifier`, `refresh_token`, `subject_token` and
+`id_token_hint`. Every other rule still reads them, the policy stays in Prevention, and the rest of
+each request is still read by the SQL rules.
+
+App Gateway now sends its firewall log to the Log Analytics workspace (`AGWFirewallLogs`), so a
+refusal names its rule. And the checks' login now says how the form was answered when Keycloak did
+not answer it: a refused password is still `None`, a 403 or 429 is an error with its status.
+
 ## Consequences
 
 - Each run proves the platform end to end on Azure, through the WAF, as the exit gate needs. The Flow stage adds
   about 15 minutes, most of it the full flow's verification window.
 - What the checks do is the same code in both places; only where they reach is set by the environment.
 - Managed Prometheus's scrape is checked for the first time: Prove checked traces in Application Insights only.
+- The WAF skips the SQL rules for Keycloak's own token names only. A value smuggled in one of those
+  names reaches Keycloak, which compares it with what it signed, and nothing else.
+- The firewall log costs a little Log Analytics ingestion, within the workspace's daily cap.
 - `keepRunning` still keeps the compute after the Flow stage, for a browser test through the WAF.
