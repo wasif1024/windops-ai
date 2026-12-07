@@ -43,7 +43,7 @@ from scripts.checks.identity.agent_identity import (
     code_of,
     identity_as,
 )
-from scripts.lib.settings import KUBE_CONTEXT
+from scripts.lib import database as database_
 from scripts.lib.tls_client import blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
 
@@ -62,33 +62,9 @@ def check(condition: bool, message: str) -> None:
 
 def sql(statement: str, database: str = "windops_maintenance") -> str:
     """As the service's own login, across tenants."""
-    return (
-        subprocess.run(
-            [
-                "kubectl",
-                "--context",
-                KUBE_CONTEXT,
-                "--namespace=windops-data",
-                "exec",
-                "windops-postgres-0",
-                "--",
-                "psql",
-                "--no-psqlrc",
-                "--quiet",
-                "--tuples-only",
-                "--no-align",
-                f"--username={database}",
-                f"--dbname={database}",
-                "--set=ON_ERROR_STOP=1",
-                f"--command=SELECT set_config('windops.all_tenants', 'on', false); {statement}",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        .stdout.strip()
-        .splitlines()[-1]
-    )
+    result = database_.as_service(database, statement, all_tenants=True)
+    result.check_returncode()
+    return result.stdout.strip().splitlines()[-1]
 
 
 def stamp(value: datetime) -> Timestamp:

@@ -782,6 +782,17 @@ def demo(config: dict[str, Any]) -> int:
     return seed_demo(outputs, use_cluster(config, outputs))
 
 
+def check(config: dict[str, Any], name: str) -> int:
+    """Run the smoke test or the full flow against the deployed platform, through the WAF."""
+    from scripts.setup.azure_platform import run_check
+
+    outputs = deployed_outputs(config)
+    if not outputs.get("clusterName"):
+        raise AzureError("No cluster in the last deployment: run `make azure-up` first")
+    allow_this_machine(config, outputs)
+    return run_check(name, config, outputs, use_cluster(config, outputs))
+
+
 def logs_query(since: str, pod: str) -> str:
     """Kusto for the workloads' container logs, which Log Analytics keeps after the cluster goes."""
     if not re.fullmatch(r"\d+[mhd]", since) or not re.fullmatch(r"[a-z0-9-]*", pod):
@@ -846,6 +857,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("platform", help="deploy the services onto the cluster")
     commands.add_parser("demo", help="seed the demo on the deployed platform")
     commands.add_parser("prove", help="check the deployed platform")
+    commands.add_parser("smoke", help="the smoke test, through the WAF")
+    commands.add_parser("flow", help="the full flow from a fault to its closure, through the WAF")
     keys_parser = commands.add_parser("keys", help="put provider keys from .env into Key Vault")
     keys_parser.add_argument("settings", nargs="+", metavar="SETTING", help="like OPENAI_API_KEY")
     commands.add_parser("stop-postgres", help="stop PostgreSQL when no cluster uses it")
@@ -871,6 +884,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return demo(config)
         if arguments.command == "prove":
             return prove(config)
+        if arguments.command in ("smoke", "flow"):
+            return check(config, arguments.command)
         if arguments.command == "keys":
             return keys(config, arguments.settings)
         if arguments.command == "stop-postgres":

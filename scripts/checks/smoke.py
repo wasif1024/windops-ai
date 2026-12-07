@@ -15,9 +15,15 @@ After `make seed-demo`, in a few minutes, and changing nothing:
 - **alerts:** nothing critical is firing.
 
     make smoke-test
+
+On Azure (`make azure-smoke`, the pipeline's Flow stage) the same checks go through App Gateway's
+WAF, and the signals come from Azure Monitor: managed Prometheus, which scrapes the same metrics,
+and the alerts its rules fire. The deploy names them in the environment (ADR 0065).
 """
 
 import json
+import os
+import ssl
 import subprocess
 import sys
 from typing import Any
@@ -100,19 +106,99 @@ def check_tenant(operator: Operator, other: Operator, tenant: str) -> None:
     check(hidden.status_code == 404, "and the other tenant cannot find it", hidden.text)
 
 
+# Set by the Azure deploy: managed Prometheus's query address, a token for it, and the subscription
+# whose Azure Monitor alerts to read.
+PROMETHEUS_URL = "WINDOPS_PROMETHEUS_QUERY_URL"
+PROMETHEUS_TOKEN = "WINDOPS_PROMETHEUS_TOKEN"  # noqa: S105  # A variable's name.
+AZURE_SUBSCRIPTION = "WINDOPS_AZURE_SUBSCRIPTION"
+# Azure Monitor's severities for what the local rules call critical.
+CRITICAL_SEVERITIES = ("Sev0", "Sev1")
+
+
+def query(promql: str) -> dict[str, Any]:
+    """An instant query, of the local Prometheus or of Azure's managed one."""
+    address = os.environ.get(PROMETHEUS_URL)
+    if not address:
+        found: dict[str, Any] = ask("query", {"query": promql})
+        return found
+    # Azure's public roots: SSL_CERT_FILE may hold only the WAF's certificate by now.
+    import certifi
+
+    answer = httpx.post(
+        f"{address.rstrip('/')}/api/v1/query", data={"query": promql}, timeout=30,
+        headers={"Authorization": f"Bearer {os.environ.get(PROMETHEUS_TOKEN, '')}"},
+        verify=ssl.create_default_context(cafile=certifi.where()),
+    )  # fmt: skip
+    if answer.status_code != 200:
+        raise PrometheusError(f"{answer.status_code} {answer.text[:300]}")
+    body = answer.json()
+    if body.get("status") != "success":
+        raise PrometheusError(body.get("error", "no answer"))
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def azure_alerts(subscription: str) -> list[dict[str, Any]]:
+    """Azure Monitor's alerts fired in the last day, as `az rest` lists them."""
+    url = (
+        f"https://management.azure.com/subscriptions/{subscription}/providers/"
+        "Microsoft.AlertsManagement/alerts?api-version=2019-05-05-preview"
+        "&monitorCondition=Fired&timeRange=1d"
+    )
+    # az trusts Azure's public roots, not the WAF's certificate.
+    environment = {k: v for k, v in os.environ.items() if k != "SSL_CERT_FILE"}
+    result = subprocess.run(
+        ["az", "rest", "--method", "get", "--url", url],
+        capture_output=True, text=True, check=False, env=environment,
+    )  # fmt: skip
+    if result.returncode != 0:
+        raise PrometheusError(f"Azure Monitor's alerts: {result.stderr.strip()[:300]}")
+    found: list[dict[str, Any]] = json.loads(result.stdout).get("value", [])
+    return found
+
+
+def critical_on_azure(alerts: list[dict[str, Any]]) -> list[str]:
+    """Our rules' alerts still firing at a critical severity, by rule name."""
+    names = set()
+    for alert in alerts:
+        essentials = alert.get("properties", {}).get("essentials", {})
+        rule = str(essentials.get("alertRule", "")).rsplit("/", 1)[-1]
+        if (
+            essentials.get("monitorCondition") == "Fired"
+            and essentials.get("severity") in CRITICAL_SEVERITIES
+            and "windops" in rule.lower()
+        ):
+            names.add(alert.get("name") or rule)
+    return sorted(names)
+
+
+def critical_firing() -> list[str]:
+    if subscription := os.environ.get(AZURE_SUBSCRIPTION):
+        return critical_on_azure(azure_alerts(subscription))
+    return sorted({
+        a["labels"]["alertname"] for a in ask("alerts")["alerts"]
+        if a["state"] == "firing" and a["labels"].get("severity") == "critical"
+    })  # fmt: skip
+
+
+def counted(data: dict[str, Any]) -> int:
+    return int(float(data["result"][0]["value"][1])) if data["result"] else 0
+
+
 def check_signals() -> None:
     try:
-        stale = ask("query", {"query": "count(windops_telemetry_sample_age_seconds > 300)"})
-        alerts = ask("alerts")["alerts"]
+        reporting = counted(query("count(windops_telemetry_sample_age_seconds)"))
+        stale = counted(query("count(windops_telemetry_sample_age_seconds > 300)"))
+        critical = critical_firing()
     except PrometheusError as error:
         check(False, "Prometheus answers", str(error))
         return
-    count = int(float(stale["result"][0]["value"][1])) if stale["result"] else 0
-    check(count == 0, "every demo turbine's telemetry is fresh", f"{count} stale")
-    critical = sorted({
-        a["labels"]["alertname"] for a in alerts
-        if a["state"] == "firing" and a["labels"].get("severity") == "critical"
-    })  # fmt: skip
+    # Not just no stale series: none at all would mean nothing is scraped.
+    check(
+        reporting > 0 and stale == 0,
+        f"every demo turbine's telemetry is fresh ({reporting} reporting)",
+        f"{stale} stale",
+    )
     check(not critical, "nothing critical is firing", ", ".join(critical))
 
 

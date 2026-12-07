@@ -31,7 +31,7 @@ from windops.fault_detection.v1 import fault_detection_pb2_grpc
 from windops_auth import LEVEL_PASSWORD
 
 from scripts.checks.fleet.asset import Caller, bootstrap, signing_key
-from scripts.checks.fleet.telemetry import kubectl
+from scripts.lib import database
 from scripts.lib.tls_client import ClientBundle, blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
 
@@ -64,12 +64,7 @@ def sql(statement: str, tenant: str = "") -> subprocess.CompletedProcess[str]:
         if tenant
         else "SELECT set_config('windops.all_tenants', 'on', false); "
     )
-    return kubectl(
-        "exec", "windops-postgres-0", "--", "psql", "--no-psqlrc", "--quiet", "--tuples-only",
-        "--no-align", f"--username={DATABASE}", f"--dbname={DATABASE}", "--set=ON_ERROR_STOP=1",
-        f"--command={setting}{statement}",
-        namespace=DATA,
-    )  # fmt: skip
+    return database.as_service(DATABASE, f"{setting}{statement}")
 
 
 def last_line(result: subprocess.CompletedProcess[str]) -> str:

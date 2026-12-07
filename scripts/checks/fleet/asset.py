@@ -26,6 +26,7 @@ from windops_events import parse_event
 from windops_grpc import VerifiedIdentity, sign_identity
 
 from scripts.checks.data.audit import nats_client
+from scripts.lib import database
 from scripts.lib.settings import KUBE_CONTEXT
 from scripts.lib.tls_client import ClientBundle, blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
@@ -58,12 +59,7 @@ def kubectl(*arguments: str, namespace: str = SYSTEM) -> subprocess.CompletedPro
 
 def sql(statement: str) -> str:
     """Run SQL as the Asset Service's own login, which owns the tables."""
-    result = kubectl(
-        "exec", "windops-postgres-0", "--", "psql", "--no-psqlrc", "--quiet", "--tuples-only",
-        "--no-align", f"--username={DATABASE}", f"--dbname={DATABASE}", "--set=ON_ERROR_STOP=1",
-        f"--command={statement}",
-        namespace=DATA,
-    )  # fmt: skip
+    result = database.as_service(DATABASE, statement)
     if result.returncode != 0:
         raise RuntimeError(f"SQL failed: {result.stderr.strip()}")
     return result.stdout.strip().splitlines()[-1]

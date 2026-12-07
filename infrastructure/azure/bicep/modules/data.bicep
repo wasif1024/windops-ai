@@ -28,6 +28,7 @@ var roles = {
   vaultWriter: 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
   vaultCertificateWriter: 'a4417e6f-fecd-4de8-b567-7b0420556985'
   networkContributor: '4d97b98b-1d4f-4787-a291-c67834d212e7'
+  monitoringDataReader: 'b0d8363b-8ddd-447d-831f-62ca05bff136'
 }
 var keyVaultName = 'kv-windops-${environment}-${suffix}'
 
@@ -517,6 +518,20 @@ resource prometheus 'Microsoft.Monitor/accounts@2023-04-03' = {
   location: location
   tags: tags
 }
+
+// The operator and the pipeline's smoke test query its metrics, as `make smoke-test` asks the local
+// Prometheus (ADR 0065).
+resource adminPrometheus 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for admin in admins: {
+    name: guid(prometheus.id, admin.principalId, roles.monitoringDataReader)
+    scope: prometheus
+    properties: {
+      principalId: admin.principalId
+      principalType: admin.principalType
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringDataReader)
+    }
+  }
+]
 
 resource prometheusEndpoint 'Microsoft.Insights/dataCollectionEndpoints@2023-03-11' = {
   name: 'dce-windops-${environment}-prometheus'

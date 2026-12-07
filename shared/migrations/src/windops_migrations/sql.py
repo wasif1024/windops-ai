@@ -1,4 +1,4 @@
-"""One SQL statement as the service's own login, from inside its pod (M15, step 5).
+"""SQL as the service's own login, from inside its pod (M15, step 5).
 
     kubectl exec -i deployment/windops-fault-detection -- \\
         python -m windops_migrations sql --tenant north-sea < statement.sql
@@ -11,6 +11,11 @@ own login works in both places: a password locally, Entra on Azure (connection.p
 The statement comes on standard input, so nothing in it appears in a process listing. Row-level
 security is FORCEd on tenant tables, so it runs in one tenant, or across them all only when asked.
 Each row is printed with its columns joined by `|`, as `psql --no-align --tuples-only` prints them.
+
+Several statements, separated by `;`, run in one transaction, as `psql --command` runs them, and the
+last one's rows are printed. A check's clean-up needs that: it lifts a table's never-change trigger,
+deletes its own rows and puts the trigger back, all or nothing (ADR 0065). The statements are our
+own constants, with no `;` inside a value.
 """
 
 from collections.abc import Iterable, Sequence
@@ -21,8 +26,13 @@ from sqlalchemy import Engine, text
 from windops_migrations.tenancy import ALL_TENANTS_SETTING, TENANT_SETTING
 
 
+def statements(text_: str) -> list[str]:
+    return [part.strip() for part in text_.split(";") if part.strip()]
+
+
 def run(engine: Engine, statement: str, tenant: str = "") -> list[tuple[Any, ...]]:
-    """Run one statement in a transaction, in the tenant given or across them all."""
+    """Run the statements in one transaction, in the tenant given or across them all, and return
+    the rows of the last that returns any."""
     with engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             # As in_tenant: each lasts only until this transaction ends.
@@ -31,8 +41,12 @@ def run(engine: Engine, statement: str, tenant: str = "") -> list[tuple[Any, ...
                 {"tenant": TENANT_SETTING, "value": tenant, "everyone": ALL_TENANTS_SETTING,
                  "all": "" if tenant else "on"},
             )  # fmt: skip
-        result = connection.execute(text(statement))
-        return [tuple(row) for row in result] if result.returns_rows else []
+        rows: list[tuple[Any, ...]] = []
+        for each in statements(statement):
+            result = connection.execute(text(each))
+            if result.returns_rows:
+                rows = [tuple(row) for row in result]
+        return rows
 
 
 def rows_text(rows: Iterable[Sequence[Any]]) -> str:
