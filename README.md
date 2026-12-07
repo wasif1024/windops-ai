@@ -267,20 +267,18 @@ the platform onto it, proves it, and deletes the compute again:
   console and Keycloak answer through the WAF, the API wants a token, HTTP is redirected to HTTPS, and the WAF
   refuses a script injection.
 
-- **The smoke test and the full flow (step 5, second half, its first run pending):** a Flow stage after Prove runs
+- **The smoke test and the full flow (step 5, second half, proven 2026-12-07):** a Flow stage after Prove runs
   `make smoke-test` and `make full-flow-check`'s checks against AKS, through the WAF as a browser and a turbine would:
   the demo operators sign in, their fleets and demo cases come back, and a fault goes through detection, a rehearsed
   investigation, approval, the work and its verification to closure, with every way round the approval refused. Their
   SQL runs in the owning service's pod, their secrets come from Key Vault, and fresh telemetry and firing alerts are
   read from managed Prometheus and Azure Monitor
-  ([ADR 0065](docs/adr/0065-the-smoke-test-and-full-flow-through-the-waf.md)). Its first run found the WAF's SQL
-  rules refusing Keycloak's random tokens at random; they now skip those names alone, and the WAF's refusals are
-  logged. `keepRunning` keeps the compute
-  afterwards for a browser test.
+  ([ADR 0065](docs/adr/0065-the-smoke-test-and-full-flow-through-the-waf.md)). The second run passed every stage. The
+  first found the WAF's SQL rules refusing Keycloak's random tokens at random; they now skip those names alone, and
+  the WAF's refusals are logged. `keepRunning` keeps the compute afterwards for a browser test.
 
-Still to come in Phase 15: a domain with a trusted certificate (the WAF's is self-signed for now), signed images with a rolling release, and the
-PDPL review. With
-compute only while it is used, staging costs about $20 a month idle and a few dollars a run
+Still to come in Phase 15: a domain with a trusted certificate (the WAF's is self-signed for now), signed images with
+a rolling release, and the PDPL review. With compute only while it is used, staging costs about $20 a month idle and a few dollars a run
 ([cost plan](docs/azure-plan.md)). Pod logs stay in Log Analytics after the cluster is gone, and `make azure-logs` reads
 them.
 
@@ -333,9 +331,8 @@ platform from no cluster and passed the smoke and end-to-end tests
 - **Phase 15, the Azure deployment, in progress:** the gateway and console behind the WAF, the data stores, Keycloak,
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
   checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
-  review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow through the
-  WAF are added; their first run passed everything but sign-in, which the WAF refused, now fixed. Next are signing with a rolling release, and the PDPL data-residency
-  review.
+  review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow pass through
+  the WAF on every run. Next are signing with a rolling release, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 
