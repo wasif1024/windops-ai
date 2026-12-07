@@ -69,7 +69,7 @@ def test_readme_shows_the_architecture_the_animation_and_the_console() -> None:
     images = re.findall(r"docs/assets/[\w-]+\.(?:png|gif)", readme)
     assert sorted(set(images)) == [
         "docs/assets/agent-orchestration.gif", "docs/assets/ai-governance.png",
-        "docs/assets/console-tour.png", "docs/assets/demo-video.png",
+        "docs/assets/console-tour.png", "docs/assets/demo-video.gif",
         "docs/assets/kubernetes-on-azure.png",
         "docs/assets/platform-architecture.png",
     ]  # fmt: skip

@@ -19,12 +19,12 @@ tenant.
 It is advisory only: it never sends a command to a turbine. It is a reference platform built to production
 standards, and runs on synthetic data from a seeded, physics-based turbine simulator.
 
-**Watch the demo (83 seconds):** one gearbox fault, from the live fleet and its alarm, through the agent team's
+**The demo (83 seconds, it plays below; the [MP4](docs/assets/demo-video.mp4) downloads in full quality):** one gearbox fault, from the live fleet and its alarm, through the agent team's
 investigation and the frozen evidence, to the agent's draft work order, a manager's queue and the audit trail.
 Recorded in a real browser against the running platform by `make readme-video`. The data is synthetic, and the
 agents run rehearsed, the real team on a scripted model, so the findings are placeholders.
 
-[![The demo video's cover: an investigation's findings and live progress in the WindOps AI console, with a play button. Select it to watch the video.](docs/assets/demo-video.png)](docs/assets/demo-video.mp4)
+[![The demo, playing: the live fleet, a turbine's readings and its alarm, an engineer starting an investigation and the agent team's live progress, the cited findings and the frozen evidence, the planner agent's draft work order and its policy check, a manager's approval queue, and the auditor's hash-chained trail.](docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)
 
 [![The WindOps AI operations console, each screen captured from the running platform as the role that uses it: a turbine's live charts, the alarm console, an investigation's agent team at work, its cited findings, the frozen evidence, an agent's draft work order, a manager's approval and the audit explorer, with the fleet, the planner, the knowledge library, administration, and the findings on a phone.](docs/assets/console-tour.png)](docs/assets/console-tour.png)
 
