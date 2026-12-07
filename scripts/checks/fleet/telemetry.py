@@ -24,6 +24,7 @@ from windops_simulator.fleet import DEMO_TURBINES
 from windops_simulator.simulator import Simulator
 
 from scripts.checks.fleet.asset import Caller, bootstrap, signing_key
+from scripts.lib import database
 from scripts.lib.settings import KUBE_CONTEXT
 from scripts.lib.tls_client import blocking_channel, client_bundle
 from scripts.setup.gateway_routes import port_forward
@@ -55,12 +56,7 @@ def kubectl(*arguments: str, namespace: str = APPLICATION) -> subprocess.Complet
 
 def sql(statement: str) -> str:
     """Run SQL as the Telemetry Service's own login, which owns the tables."""
-    result = kubectl(
-        "exec", "windops-postgres-0", "--", "psql", "--no-psqlrc", "--quiet", "--tuples-only",
-        "--no-align", f"--username={DATABASE}", f"--dbname={DATABASE}", "--set=ON_ERROR_STOP=1",
-        f"--command={statement}",
-        namespace=DATA,
-    )  # fmt: skip
+    result = database.as_service(DATABASE, statement)
     if result.returncode != 0:
         raise RuntimeError(f"SQL failed: {result.stderr.strip()}")
     lines = result.stdout.strip().splitlines()

@@ -7,6 +7,8 @@
 #   Demo             the demo seed against AKS, a rehearsed case in each tenant, and the simulator
 #   Prove            the nodes, Service Bus, and the services with Workload ID, Key Vault,
 #                    mutual TLS and Application Insights
+#   Flow             the smoke test, then the full flow from a fault to its closure, both through
+#                    the WAF, as `make smoke-test` and `make full-flow-check` run locally
 #   Remove compute   make azure-down, even if Prove or Deploy failed or the run was cancelled
 #
 # It signs in to Azure through the windops-staging service connection, with workload identity
@@ -36,6 +38,9 @@ trigger:
       - scripts/setup/azure_routes.py
       - scripts/setup/azure_servicebus.py
       - shared/events/src/windops_events/servicebus.py
+      - scripts/checks/smoke.py
+      - scripts/checks/fleet/full_flow.py
+      - scripts/lib/database.py
       - scripts/setup/gateway_routes.py
       - infrastructure/gateway/routes
       - infrastructure/gateway/plugin-metadata
@@ -168,10 +173,33 @@ stages:
                   scriptLocation: inlineScript
                   inlineScript: uv run python -m scripts.setup.azure_deploy prove
 
+      - stage: Flow
+        dependsOn: Prove
+        jobs:
+          - job: flow
+            # The full flow waits out the verification window after the work is done.
+            timeoutInMinutes: 60
+            steps:
+              - template: templates/setup.yml
+              - task: AzureCLI@2
+                displayName: The smoke test through the WAF
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy smoke
+              - task: AzureCLI@2
+                displayName: A fault through investigation, approval, the work and its verification
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy flow
+
       - ${{ if not(parameters.keepRunning) }}:
           - stage: RemoveCompute
             displayName: Remove compute
-            dependsOn: [Deploy, Platform, Demo, Prove]
+            dependsOn: [Deploy, Platform, Demo, Prove, Flow]
             # Whenever Deploy was reached, so no vCPU is left running: when Prove failed, when Deploy
             # failed, and when the run was cancelled. always() is what lets it run after a cancel.
             # Not when Validate stopped the run: then Deploy was skipped and nothing was created.

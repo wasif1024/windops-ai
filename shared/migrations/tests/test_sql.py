@@ -25,6 +25,19 @@ def test_a_write_returns_no_rows_and_is_committed() -> None:
     assert sql.run(engine, "SELECT status FROM cases") == [("closed",)]
 
 
+def test_several_statements_run_in_one_transaction_and_print_the_last() -> None:
+    engine = engine_with_rows()
+    rows = sql.run(engine, "UPDATE cases SET status = 'closed'; SELECT status FROM cases;\n")
+    assert rows == [("closed",)]
+
+
+def test_a_failing_statement_undoes_the_ones_before_it() -> None:
+    engine = engine_with_rows()
+    with pytest.raises(Exception, match="no_such_table"):
+        sql.run(engine, "DELETE FROM cases; DELETE FROM no_such_table")
+    assert sql.run(engine, "SELECT case_id FROM cases") == [("c-1",)]
+
+
 def test_nothing_on_standard_input_is_refused() -> None:
     with pytest.raises(ValueError, match="No SQL"):
         sql.main("  \n", "north-sea")

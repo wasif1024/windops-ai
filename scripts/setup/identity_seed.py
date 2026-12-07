@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from windops_auth import LEVEL_MFA, LEVEL_PASSWORD, MFA_LEVEL_SECONDS
@@ -350,6 +351,22 @@ def keycloak_admin() -> Iterator[str]:
         yield f"https://127.0.0.1:{port}/auth"
 
 
+# The file holding the public address's certificate, when it is not on this machine.
+PUBLIC_CA_VARIABLE = "WINDOPS_PUBLIC_CA_FILE"
+# The demo users' passwords, as JSON, where they are kept outside the cluster (Azure's Key Vault).
+DEMO_PASSWORDS_VARIABLE = "WINDOPS_DEMO_PASSWORDS"
+
+
+def on_this_machine(url: str) -> bool:
+    return urlparse(url).hostname in ("localhost", "127.0.0.1")
+
+
+def certifi_roots() -> str:
+    import certifi
+
+    return str(certifi.where())
+
+
 @contextlib.contextmanager
 def keycloak_public(*, through_gateway: bool = True) -> Iterator[str]:
     """Yield Keycloak's public address, as a browser reaches it, through the gateway.
@@ -358,7 +375,15 @@ def keycloak_public(*, through_gateway: bool = True) -> Iterator[str]:
     sign in many times a minute pass `through_gateway=False`, and reach Keycloak itself at the
     same address, because the gateway allows 5 sign-ins a minute from one address (SRS 7.5).
     Keycloak's own certificate is valid for localhost, so nothing else differs.
+
+    On Azure the public address is App Gateway's, through its WAF, which the checks reach as a
+    browser does, with no port-forward. Its certificate is self-signed until there is a domain, so
+    they trust that certificate alone, from the file WINDOPS_PUBLIC_CA_FILE names (ADR 0065).
     """
+    if not on_this_machine(PUBLIC_URL):
+        os.environ["SSL_CERT_FILE"] = os.environ.get(PUBLIC_CA_VARIABLE) or certifi_roots()
+        yield PUBLIC_URL
+        return
     trust_cluster_ca()
     target, port = (GATEWAY, 443) if through_gateway else (SERVICE, ADMIN_PORT)
     with port_forward(target, NAMESPACE, port, local_port=PUBLIC_PORT):
@@ -674,7 +699,11 @@ def missing_demo_passwords(existing: dict[str, str]) -> dict[str, str]:
 
 
 def read_demo_passwords() -> dict[str, str]:
-    """Read the demo passwords from their Secret, or return nothing if it does not exist yet."""
+    """Read the demo passwords from their Secret, or return nothing if it does not exist yet. On
+    Azure the deploy passes them in, from Key Vault, as the cluster has no such Secret."""
+    if passed := os.environ.get(DEMO_PASSWORDS_VARIABLE):
+        found: dict[str, str] = json.loads(passed)
+        return found
     result = subprocess.run(
         [
             "kubectl", "--context", CONTEXT, "get", "secret", DEMO_USERS_RESOURCE,

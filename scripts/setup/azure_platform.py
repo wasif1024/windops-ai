@@ -28,7 +28,9 @@ The gateway and console sit behind the WAF (ADR 0062). In order, it:
    missing from Key Vault fails the mount.
 
 Then `seed_demo`, the pipeline's Demo stage, runs the demo seed against the cluster, as
-`make seed-demo` does locally, and starts the simulator its devices are for (ADR 0063).
+`make seed-demo` does locally, and starts the simulator its devices are for (ADR 0063). And
+`run_check`, the pipeline's Flow stage, runs the smoke test and the full flow from a fault to its
+closure, through App Gateway's WAF, as they run locally (ADR 0065).
 
 Every step is safe to repeat.
 """
@@ -659,6 +661,64 @@ def seed_demo(outputs: dict[str, Any], context: str) -> int:
             pods = pods_not_ready(context, APPLICATION, name)
             raise AzureError(f"{name} did not become available: {error}\n{pods}") from error
     print("The demo is seeded, and the simulator streams its fleet through the gateway")
+    return 0
+
+
+# The checks that run on Azure as locally, through the WAF (ADR 0065), by their modules.
+CHECKS = {"smoke": "scripts.checks.smoke", "flow": "scripts.checks.fleet.full_flow"}
+PROMETHEUS_RESOURCE = "https://prometheus.monitor.azure.com"
+
+
+def prometheus_query_url(config: dict[str, Any], outputs: dict[str, Any]) -> str:
+    return az("resource", "show", "--subscription", config["subscription"],
+              "--resource-group", outputs["dataResourceGroup"],
+              "--name", f"amw-windops-{config['environment']}",
+              "--resource-type", "Microsoft.Monitor/accounts",
+              "--query", "properties.metrics.prometheusQueryEndpoint",
+              "--output", "tsv").strip()  # fmt: skip
+
+
+def check_environment(
+    config: dict[str, Any], outputs: dict[str, Any], context: str, folder: Path
+) -> dict[str, str]:
+    """What a check reads locally from the cluster and this machine, for Azure: the public address
+    and its certificate, the secrets from Key Vault, and SQL in the services' own pods. Passed in
+    the check's environment, never on a command line."""
+    from scripts.checks import smoke
+    from scripts.lib.database import IN_SERVICE_PODS
+    from scripts.setup import azure_realm, identity_seed
+
+    vault, public = outputs["keyVaultName"], f"https://{outputs['gatewayFqdn']}"
+    certificate = folder / "public.pem"
+    certificate.write_text(azure_gateway.public_certificate(vault))
+    token = az("account", "get-access-token", "--resource", PROMETHEUS_RESOURCE,
+               "--query", "accessToken", "--output", "tsv").strip()  # fmt: skip
+    return {
+        **os.environ,
+        "WINDOPS_KUBE_CONTEXT": context,
+        "WINDOPS_PUBLIC_URL": public,
+        "WINDOPS_ALLOWED_ORIGINS": public,
+        **seed_secrets(vault),
+        identity_seed.DEMO_PASSWORDS_VARIABLE: seed_demo_secret(vault, azure_realm.DEMO_PASSWORDS),
+        identity_seed.PUBLIC_CA_VARIABLE: str(certificate),
+        IN_SERVICE_PODS: "on",
+        smoke.PROMETHEUS_URL: prometheus_query_url(config, outputs),
+        smoke.PROMETHEUS_TOKEN: token,
+        smoke.AZURE_SUBSCRIPTION: config["subscription"],
+    }
+
+
+def run_check(name: str, config: dict[str, Any], outputs: dict[str, Any], context: str) -> int:
+    """The smoke test or the full flow, against AKS through the WAF, as `make smoke-test` and
+    `make full-flow-check` run locally."""
+    with tempfile.TemporaryDirectory() as folder:
+        environment = check_environment(config, outputs, context, Path(folder))
+        print(f"Running the {name} check through https://{outputs['gatewayFqdn']}", flush=True)
+        result = subprocess.run(
+            [sys.executable, "-m", CHECKS[name]], cwd=REPOSITORY, env=environment, check=False
+        )
+    if result.returncode != 0:
+        raise AzureError(f"The {name} check failed: its output says why")
     return 0
 
 
