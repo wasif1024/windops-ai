@@ -19,6 +19,13 @@ tenant.
 It is advisory only: it never sends a command to a turbine. It is a reference platform built to production
 standards, and runs on synthetic data from a seeded, physics-based turbine simulator.
 
+**Watch the demo (83 seconds):** one gearbox fault, from the live fleet and its alarm, through the agent team's
+investigation and the frozen evidence, to the agent's draft work order, a manager's queue and the audit trail.
+Recorded in a real browser against the running platform by `make readme-video`. The data is synthetic, and the
+agents run rehearsed, the real team on a scripted model, so the findings are placeholders.
+
+[![The demo video's cover: an investigation's findings and live progress in the WindOps AI console, with a play button. Select it to watch the video.](docs/assets/demo-video.png)](docs/assets/demo-video.mp4)
+
 [![The WindOps AI operations console, each screen captured from the running platform as the role that uses it: a turbine's live charts, the alarm console, an investigation's agent team at work, its cited findings, the frozen evidence, an agent's draft work order, a manager's approval and the audit explorer, with the fleet, the planner, the knowledge library, administration, and the findings on a phone.](docs/assets/console-tour.png)](docs/assets/console-tour.png)
 
 ## Contents
@@ -182,7 +189,8 @@ judged rather than passed. They are decided by one paid run on Claude, still to 
 
 Each screen as it runs against the simulator's live demo fleet, captured as the role that uses it. All the data is
 synthetic. The investigation shown is rehearsed: the real agent team on a scripted model, so nothing reaches Claude
-and its findings are the rehearsal's placeholders. `make readme-screens` captures them again.
+and its findings are the rehearsal's placeholders. `make readme-screens` captures them again, and
+`make readme-video` records the demo video the same way, then cuts it with ffmpeg.
 
 | Screen | Role | What it shows |
 | --- | --- | --- |

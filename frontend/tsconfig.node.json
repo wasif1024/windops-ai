@@ -12,8 +12,10 @@
   "include": [
     "e2e",
     "screens",
+    "video",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.screens.config.ts"
+    "playwright.screens.config.ts",
+    "playwright.video.config.ts"
   ]
 }
