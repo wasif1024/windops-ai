@@ -273,7 +273,9 @@ the platform onto it, proves it, and deletes the compute again:
   investigation, approval, the work and its verification to closure, with every way round the approval refused. Their
   SQL runs in the owning service's pod, their secrets come from Key Vault, and fresh telemetry and firing alerts are
   read from managed Prometheus and Azure Monitor
-  ([ADR 0065](docs/adr/0065-the-smoke-test-and-full-flow-through-the-waf.md)). `keepRunning` keeps the compute
+  ([ADR 0065](docs/adr/0065-the-smoke-test-and-full-flow-through-the-waf.md)). Its first run found the WAF's SQL
+  rules refusing Keycloak's random tokens at random; they now skip those names alone, and the WAF's refusals are
+  logged. `keepRunning` keeps the compute
   afterwards for a browser test.
 
 Still to come in Phase 15: a domain with a trusted certificate (the WAF's is self-signed for now), signed images with a rolling release, and the
@@ -332,7 +334,7 @@ platform from no cluster and passed the smoke and end-to-end tests
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
   checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
   review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow through the
-  WAF are added, their first run pending. Next are signing with a rolling release, and the PDPL data-residency
+  WAF are added; their first run passed everything but sign-in, which the WAF refused, now fixed. Next are signing with a rolling release, and the PDPL data-residency
   review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.

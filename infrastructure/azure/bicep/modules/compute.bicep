@@ -27,6 +27,19 @@ var clusterAdmin = 'b1ff04bb-8a4e-4dc4-8eb5-8693973ce19b' // Azure Kubernetes Se
 var gatewayHostName = 'windops-gateway.windops-system.svc'
 var gatewayName = 'agw-windops-${environment}'
 
+// What Keycloak sets and is sent back: its session cookies, the login form's own parameters, the
+// password fields it hashes, and the codes and tokens of the OIDC endpoints.
+var keycloakCookies = ['KC_', 'KEYCLOAK_', 'AUTH_SESSION_ID']
+var keycloakArguments = [
+  'session_code', 'execution', 'tab_id', 'client_data'
+  'password', 'password-new', 'password-confirm'
+  'code', 'code_verifier', 'refresh_token', 'subject_token', 'id_token_hint'
+]
+var keycloakTokens = concat(
+  map(keycloakCookies, name => { variable: 'RequestCookieNames', operator: 'StartsWith', selector: name }),
+  map(keycloakArguments, name => { variable: 'RequestArgNames', operator: 'Equals', selector: name })
+)
+
 resource cluster 'Microsoft.ContainerService/managedClusters@2025-05-01' = {
   name: 'aks-windops-${environment}'
   location: location
@@ -213,6 +226,25 @@ resource firewall 'Microsoft.Network/ApplicationGatewayWebApplicationFirewallPol
       fileUploadLimitInMb: 100
     }
     managedRules: {
+      // Keycloak's cookies, codes and tokens are long random base64url, and its login codes join
+      // three UUIDs. The SQL rules read them as SQL: `--` then `-` is a "comment" (942440), and
+      // twelve hyphens are too many special characters (942430), so sign-ins and refreshes were
+      // refused at random. Keycloak only compares them, signed, and never puts them into SQL, so
+      // the SQL rules skip these names alone; every other rule still reads them (ADR 0065).
+      exclusions: [
+        for item in keycloakTokens: {
+          matchVariable: item.variable
+          selectorMatchOperator: item.operator
+          selector: item.selector
+          exclusionManagedRuleSets: [
+            {
+              ruleSetType: 'Microsoft_DefaultRuleSet'
+              ruleSetVersion: '2.1'
+              ruleGroups: [{ ruleGroupName: 'SQLI' }]
+            }
+          ]
+        }
+      ]
       managedRuleSets: [
         {
           ruleSetType: 'Microsoft_DefaultRuleSet'
@@ -352,6 +384,19 @@ resource gateway 'Microsoft.Network/applicationGateways@2024-05-01' = if (deploy
           redirectConfiguration: { id: resourceId('Microsoft.Network/applicationGateways/redirectConfigurations', gatewayName, 'to-https') }
         }
       }
+    ]
+  }
+}
+
+// What the WAF refused and by which rule, in AGWFirewallLogs: the first refusals left no trace.
+resource gatewayLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (deployGateway) {
+  name: 'waf'
+  scope: gateway
+  properties: {
+    workspaceId: logAnalyticsId
+    logAnalyticsDestinationType: 'Dedicated'
+    logs: [
+      { category: 'ApplicationGatewayFirewallLog', enabled: true }
     ]
   }
 }
