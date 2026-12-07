@@ -56,15 +56,18 @@ def image(registry: str, tag: str) -> str:
     return f"{registry}.azurecr.io/{NAME}:{tag}"
 
 
-def push_image(registry: str, tag: str) -> None:
-    """Build Keycloak's image, with the plugin, for the nodes' platform, and push it."""
+def push_image(registry: str, tag: str, vault: str) -> None:
+    """Build Keycloak's image, with the plugin, for the nodes' platform, then scan, push and
+    sign it, as every image of ours (azure_signing)."""
+    from scripts.setup import azure_signing
+
     reference = image(registry, tag)
     print(f"Building {reference}")
     subprocess.run(
         ["docker", "build", "--quiet", "--platform", "linux/amd64", "--tag", reference,
          str(IMAGE_CONTEXT)], check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
-    subprocess.run(["docker", "push", "--quiet", reference], check=True)
+    azure_signing.publish(reference, vault)
     # The registry has it now, and the agent's disk is small (azure_platform.build_and_push).
     subprocess.run(["docker", "image", "rm", reference], check=False, stdout=subprocess.DEVNULL)
 

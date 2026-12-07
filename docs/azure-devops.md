@@ -94,6 +94,8 @@ key or certificate exists to leak or expire.
 | Role Based Access Control Administrator, with a condition | Grant and remove only the built-in roles the Bicep uses | Make anyone an Owner, or grant any other role |
 
 The deploy gives it the same Key Vault, Service Bus and cluster roles as the operator, through the Bicep's `admins`.
+When the Bicep grants a role it did not before, run `make azure-pipeline-roles` once, before approving the run: it
+shows the roles it would add or remove from the condition, and changes it only when you agree.
 Each run allows the agent's IP address through the firewalls while it deploys, and `make azure-down` removes it
 again, keeping only `AZURE_OPERATOR_IP_RANGES`.
 

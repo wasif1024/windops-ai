@@ -1,0 +1,18 @@
+# The tools that scan and sign each image (ADR 0066): Trivy and cosign, each a release at least two
+# weeks old, checked against its published SHA-256 before it runs.
+steps:
+  - script: |
+      set -euo pipefail
+      mkdir -p "$HOME/.local/bin" && cd "$(mktemp -d)"
+      curl --fail --silent --show-error --location --output cosign \
+        "https://github.com/sigstore/cosign/releases/download/v$(COSIGN_VERSION)/cosign-linux-amd64"
+      echo "$(COSIGN_SHA256)  cosign" | sha256sum --check --strict
+      install -m 0755 cosign "$HOME/.local/bin/cosign"
+      curl --fail --silent --show-error --location --output trivy.tar.gz \
+        "https://github.com/aquasecurity/trivy/releases/download/v$(TRIVY_VERSION)/trivy_$(TRIVY_VERSION)_Linux-64bit.tar.gz"
+      echo "$(TRIVY_SHA256)  trivy.tar.gz" | sha256sum --check --strict
+      tar -xzf trivy.tar.gz trivy && install -m 0755 trivy "$HOME/.local/bin/trivy"
+      echo "##vso[task.prependpath]$HOME/.local/bin"
+      "$HOME/.local/bin/cosign" version | grep GitVersion
+      "$HOME/.local/bin/trivy" --version | head -1
+    displayName: Install Trivy and cosign, checked against their checksums

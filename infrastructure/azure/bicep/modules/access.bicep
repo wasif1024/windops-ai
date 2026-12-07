@@ -8,6 +8,8 @@ param registryName string
 var workloads = loadJsonContent('../generated/workloads.json')
 var acrPull = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 // The in-cluster job that creates each service's database and role.
+// Sigstore's policy controller, which reads the registry to check each image's signature.
+var imagePolicy = { identity: 'id-windops-image-policy', namespace: 'cosign-system', account: 'policy-controller-webhook' }
 var postgresAdmin = { identity: 'id-windops-postgres-admin', namespace: 'windops-data', account: 'windops-postgres-admin' }
 
 resource identities 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = [
@@ -38,6 +40,20 @@ resource postgresAdminFederation 'Microsoft.ManagedIdentity/userAssignedIdentiti
   properties: {
     issuer: oidcIssuerUrl
     subject: 'system:serviceaccount:${postgresAdmin.namespace}:${postgresAdmin.account}'
+    audiences: ['api://AzureADTokenExchange']
+  }
+}
+
+resource imagePolicyIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: imagePolicy.identity
+}
+
+resource imagePolicyFederation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: imagePolicyIdentity
+  name: 'aks'
+  properties: {
+    issuer: oidcIssuerUrl
+    subject: 'system:serviceaccount:${imagePolicy.namespace}:${imagePolicy.account}'
     audiences: ['api://AzureADTokenExchange']
   }
 }
