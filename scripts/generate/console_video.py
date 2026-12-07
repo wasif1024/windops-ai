@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record the README's demo video, then cut it and make its cover picture.
+"""Record the README's demo video, then cut it and make the animation the README plays.
 
     make readme-video
 
@@ -9,9 +9,10 @@ one gearbox fault in a real browser, each part as the role that does it
 stretches to keep, and this cuts them out and joins them with ffmpeg, so the sign-ins and the wait
 for the agents are left out. The investigation is rehearsed, so nothing reaches Claude.
 
-It writes docs/assets/demo-video.mp4, and docs/assets/demo-video.png, the frame the README shows
-with a play button, which links to the video. Run `make services` and the seeds first, with the
-cluster running, and have ffmpeg installed.
+It writes docs/assets/demo-video.mp4, and docs/assets/demo-video.gif, the same at 8 frames a second,
+which the README shows. GitHub plays a GIF inline, but not an MP4 kept in the repository: its file
+page only offers the download. The GIF links to the MP4. Run `make services` and the seeds first,
+with the cluster running, and have ffmpeg installed.
 """
 
 import json
@@ -22,8 +23,6 @@ import tempfile
 from pathlib import Path
 from typing import TypedDict
 
-from PIL import Image, ImageDraw
-
 from scripts.generate.console_screens import (
     FRONTEND,
     REPOSITORY,
@@ -33,10 +32,10 @@ from scripts.generate.console_screens import (
 )
 
 VIDEO = REPOSITORY / "docs" / "assets" / "demo-video.mp4"
-COVER = REPOSITORY / "docs" / "assets" / "demo-video.png"
+ANIMATION = REPOSITORY / "docs" / "assets" / "demo-video.gif"
 FPS = 25
-# The planner's opening stretches, before the engineer's: the title, the fleet, a turbine, alarms.
-PLANNER_OPENING = 4
+# The GIF's rate and colours: legible text at about 4 MB for 80 seconds.
+GIF_FPS, GIF_COLOURS = 8, 128
 
 
 class Cut(TypedDict):
@@ -73,32 +72,17 @@ def cut(cuts: list[Cut], into: Path) -> None:
     subprocess.run(command, check=True)
 
 
-def frame_at(video: Path, seconds: float, into: Path) -> None:
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds:.2f}", "-i", str(video),
-                    "-frames:v", "1", str(into)], check=True)  # fmt: skip
+def gif_filter() -> str:
+    """One palette for the whole video, and only the changed parts of each frame redrawn."""
+    return (
+        f"fps={GIF_FPS},split[a][b];[a]palettegen=max_colors={GIF_COLOURS}:stats_mode=diff[p];"
+        "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+    )
 
 
-def cover(frame: Path, into: Path) -> None:
-    """The frame, dimmed a little, with a play button in the middle."""
-    picture = Image.open(frame).convert("RGB")
-    shade = Image.new("RGB", picture.size, (11, 29, 51))
-    picture = Image.blend(picture, shade, 0.35)
-    draw = ImageDraw.Draw(picture)
-    x, y, r = picture.width // 2, picture.height // 2, 62
-    draw.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255))
-    draw.polygon([(x - 20, y - 34), (x - 20, y + 34), (x + 38, y)], fill=(18, 57, 94))
-    picture.save(into, optimize=True)
-
-
-def findings_stretch(cuts: list[Cut]) -> int:
-    """The cover shows the agents' findings: the engineer's last stretch but one, before the
-    evidence."""
-    engineer = cuts[PLANNER_OPENING]["video"]
-    return [n for n, c in enumerate(cuts) if c["video"] == engineer][-2]
-
-
-def duration(cuts: list[Cut], until: int) -> float:
-    return sum(c["keep"][1] - c["keep"][0] for c in cuts[:until])
+def animate(video: Path, into: Path) -> None:
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", gif_filter(),
+                    "-loop", "0", str(into)], check=True)  # fmt: skip
 
 
 def record(password: str, work_order: str, into: Path) -> None:
@@ -118,10 +102,8 @@ def main() -> int:
             return 1
         cuts = json.loads((recorded / "cuts.json").read_text())
         cut(cuts, VIDEO)
-        frame = recorded / "frame.png"
-        frame_at(VIDEO, duration(cuts, findings_stretch(cuts)) + 2.0, frame)
-        cover(frame, COVER)
-    print(f"Recorded {VIDEO.relative_to(REPOSITORY)} and {COVER.relative_to(REPOSITORY)}")
+    animate(VIDEO, ANIMATION)
+    print(f"Recorded {VIDEO.relative_to(REPOSITORY)} and {ANIMATION.relative_to(REPOSITORY)}")
     return 0
 
 

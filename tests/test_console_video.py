@@ -1,10 +1,8 @@
-"""The README's demo video: the stretches kept, in order, and its cover (make readme-video)."""
+"""The README's demo video: the stretches kept, in order, and the GIF it plays."""
 
 from pathlib import Path
 
-from PIL import Image
-
-from scripts.generate.console_video import Cut, cover, duration, findings_stretch, trim_filter
+from scripts.generate.console_video import Cut, gif_filter, trim_filter
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,22 +30,13 @@ def test_each_stretch_is_kept_in_order_from_its_own_recording() -> None:
     assert chain.endswith(f"concat=n={len(cuts)}:v=1:a=0[out]")
 
 
-def test_the_cover_is_taken_from_the_agents_findings() -> None:
-    cuts = recorded()
-    assert findings_stretch(cuts) == 6
-    assert abs(duration(cuts, 6) - (2.0 + 10.0 + 1.8)) < 1e-9
-
-
-def test_the_cover_has_a_play_button(tmp_path: Path) -> None:
-    frame, made = tmp_path / "frame.png", tmp_path / "cover.png"
-    Image.new("RGB", (1280, 720), (240, 240, 240)).save(frame)
-    cover(frame, made)
-    picture = Image.open(made).convert("RGB")
-    assert picture.size == (1280, 720)
-    assert picture.getpixel((640 - 50, 360)) == (255, 255, 255)
+def test_the_readme_plays_one_palette_gif_at_eight_frames_a_second() -> None:
+    made = gif_filter()
+    assert made.startswith("fps=8,") and "palettegen" in made and "paletteuse" in made
 
 
 def test_the_readme_links_its_cover_to_the_video() -> None:
     readme = (ROOT / "README.md").read_text()
-    assert "(docs/assets/demo-video.png)](docs/assets/demo-video.mp4)" in readme
-    assert readme.index("demo-video.png") < readme.index("console-tour.png")
+    # GitHub plays a GIF inline, not an MP4 kept in the repository.
+    assert "(docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)" in readme
+    assert readme.index("demo-video.gif") < readme.index("console-tour.png")
