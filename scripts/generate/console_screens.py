@@ -28,7 +28,7 @@ Run `make services` and the seeds first, with the cluster running.
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -271,14 +271,7 @@ class Seed:
 
 def capture(password: str, work_order: str) -> None:
     out = REPOSITORY / "docs" / "assets" / "screens"
-    env = {
-        **{k: v for k, v in os.environ.items() if k != "SSL_CERT_FILE"},
-        "BASE_URL": PUBLIC_URL.removesuffix("/auth"), "GATEWAY_SPKI": gateway_spki(),
-        "NODE_EXTRA_CA_CERTS": authority_file(), "TENANT": TENANT,
-        "SCREEN_PASSWORD": password, "SCREEN_TURBINE": TURBINE, "SCREENS_DIR": str(out),
-        "SCREEN_INVESTIGATION": INVESTIGATION, "SCREEN_WORK_ORDER": work_order,
-        **{f"SCREEN_{name}_EMAIL": email for name, email, _ in PEOPLE},
-    }  # fmt: skip
+    env = {**browser_env(password, work_order), "SCREENS_DIR": str(out)}
     subprocess.run(["npx", "playwright", "test", "-c", "playwright.screens.config.ts"],
                    cwd=FRONTEND, env=env, check=True)  # fmt: skip
 
@@ -315,9 +308,26 @@ def cancel_investigation() -> None:
     clean_up_approvals(PlannerSetup("readme", ()).cancel_titled({INVESTIGATION}))
 
 
-def main() -> int:
+def prepare_browser() -> None:
     subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=FRONTEND, check=True)
     subprocess.run(["npx", "playwright", "install", "chromium"], cwd=FRONTEND, check=True)
+
+
+def browser_env(password: str, work_order: str) -> dict[str, str]:
+    """What the browser needs: the gateway, its CA, the tenant, and each role's person."""
+    return {
+        **{k: v for k, v in os.environ.items() if k != "SSL_CERT_FILE"},
+        "BASE_URL": PUBLIC_URL.removesuffix("/auth"), "GATEWAY_SPKI": gateway_spki(),
+        "NODE_EXTRA_CA_CERTS": authority_file(), "TENANT": TENANT,
+        "SCREEN_PASSWORD": password, "SCREEN_TURBINE": TURBINE,
+        "SCREEN_INVESTIGATION": INVESTIGATION, "SCREEN_WORK_ORDER": work_order,
+        **{f"SCREEN_{name}_EMAIL": email for name, email, _ in PEOPLE},
+    }  # fmt: skip
+
+
+def staged(run: Callable[[str, str], None]) -> int:
+    """Seed what the console shows, run `run(password, work_order)` in the browser, then remove
+    everything it seeded and every person it made. The README's screens and its video share it."""
     password = strong_password()
     try:
         with people(password) as made, ExitStack() as stack, keycloak_public():
@@ -337,9 +347,16 @@ def main() -> int:
             cases.evidence(case_id)
             seed.agent_draft(case_id, files)
             work_order = seed.planner_work(case_id)
-            capture(password, work_order)
+            run(password, work_order)
     except (RuntimeError, OSError, httpx.HTTPError, subprocess.CalledProcessError) as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main() -> int:
+    prepare_browser()
+    if staged(capture):
         return 1
     build()
     print(f"Captured {len(SCREENS)} screens, and composed docs/assets/console-tour.png")

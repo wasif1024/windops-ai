@@ -63,13 +63,14 @@ def test_roadmap_progress_counts_ticked_modules(tmp_path: Path) -> None:
 
 
 def test_readme_shows_the_architecture_the_animation_and_the_console() -> None:
-    """The README is the overview: the console as it runs, the agents' animation, the platform
-    architecture, the governance crosswalk and the view on Azure, nothing more."""
+    """The README is the overview: the demo video, the console as it runs, the agents' animation,
+    the platform architecture, the governance crosswalk and the view on Azure, nothing more."""
     readme = (ROOT / "README.md").read_text()
     images = re.findall(r"docs/assets/[\w-]+\.(?:png|gif)", readme)
     assert sorted(set(images)) == [
         "docs/assets/agent-orchestration.gif", "docs/assets/ai-governance.png",
-        "docs/assets/console-tour.png", "docs/assets/kubernetes-on-azure.png",
+        "docs/assets/console-tour.png", "docs/assets/demo-video.png",
+        "docs/assets/kubernetes-on-azure.png",
         "docs/assets/platform-architecture.png",
     ]  # fmt: skip
     # What it is first, then how an investigation runs, then what it is built of.
