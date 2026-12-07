@@ -158,7 +158,9 @@ def hold_detector(fault: DemoFault, hold: bool) -> None:
         "windops-fault-detection",
         "INSERT INTO turbine_watch (tenant_id, turbine_id, last_seen_at, last_evaluated_at) "  # noqa: S608  # Our constants.
         f"VALUES ('{fault.tenant}', '{fault.turbine}', now(), {value}) "
-        f"ON CONFLICT (tenant_id, turbine_id) DO UPDATE SET last_evaluated_at = {value}",
+        # Seen now too: a row from an earlier, failed seed would be too old to stream.
+        "ON CONFLICT (tenant_id, turbine_id) DO UPDATE SET last_seen_at = now(), "
+        f"last_evaluated_at = {value}",
         fault.tenant,
     )
 

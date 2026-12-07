@@ -34,6 +34,8 @@ trigger:
       - simulator/deploy
       - scripts/setup/azure_gateway.py
       - scripts/setup/azure_routes.py
+      - scripts/setup/azure_servicebus.py
+      - shared/events/src/windops_events/servicebus.py
       - scripts/setup/gateway_routes.py
       - infrastructure/gateway/routes
       - infrastructure/gateway/plugin-metadata

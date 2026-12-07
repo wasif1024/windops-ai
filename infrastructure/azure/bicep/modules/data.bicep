@@ -264,11 +264,13 @@ resource subscriptions 'Microsoft.ServiceBus/namespaces/topics/subscriptions@202
   }
 ]
 
-// Replaces the catch-all rule, so each consumer keeps only its own subjects.
+// Each consumer's own subjects, in a rule of its own: writing over Service Bus's $Default rule
+// left 9 of 15 subscriptions with no rule at all. The deploy then removes $Default, and fails
+// unless each subscription has exactly this rule (scripts/setup/azure_servicebus.py, ADR 0064).
 resource subscriptionRules 'Microsoft.ServiceBus/namespaces/topics/subscriptions/rules@2024-01-01' = [
   for (subscription, index) in topology.subscriptions: {
     parent: subscriptions[index]
-    name: '$Default'
+    name: 'subjects'
     properties: {
       filterType: 'SqlFilter'
       sqlFilter: {
