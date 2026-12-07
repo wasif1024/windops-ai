@@ -240,17 +240,18 @@ the platform onto it, proves it, and deletes the compute again:
   name through Advanced Container Networking Services: Service Bus, Entra ID and Application Insights, the Claude,
   OpenAI, Tavily and Open-Meteo APIs where a workload uses them, and PostgreSQL by its private subnet
   ([ADR 0061](docs/adr/0061-network-policies-on-aks.md)).
-- **The demo, seeded (step 5, its rerun pending):** a Demo stage runs the same demo seed as `make seed-demo`
+- **The demo, seeded (step 5, proven 2026-12-07):** a Demo stage runs the same demo seed as `make seed-demo`
   against AKS: roles, tenants, wind farms, device credentials and documents, then a recorded fault in each demo
   tenant, which the detector finds and the agents investigate, rehearsed, until it waits for review. The simulator
   then streams the demo fleet through the gateway. The seed's few SQL statements run in the owning service's pod,
   signed in as that service, as Azure has no database pod to sign in at. Embeddings, web research and LangSmith
   traces use their real providers once `make azure-keys` has put their keys in Key Vault; Claude stays on the
-  rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)). Its first run stopped at the demo users' roles,
-  reading Keycloak's admin password from a local file; on Azure it and the signing key now come from Key Vault. The
-  second stopped when a circuit breaker opened on old startup failures; a result now counts for 60 seconds. The third
-  found 9 of 15 Service Bus subscriptions with no rule, so their events were dropped; each deploy now gives every
-  subscription exactly its own rule and fails otherwise ([ADR 0064](docs/adr/0064-one-rule-on-each-servicebus-subscription.md)).
+  rehearsal ([ADR 0063](docs/adr/0063-the-demo-seeded-on-aks.md)). The fourth run passed every stage, the Demo
+  stage included. Three fixes got it there: on Azure, Keycloak's admin password and the signing key come from Key
+  Vault, not a local file; a circuit breaker counts a result for 60 seconds, so old startup failures no longer open
+  it; and each deploy gives every Service Bus subscription exactly its own rule and fails otherwise, after 9 of 15
+  were found with none and their events dropped
+  ([ADR 0064](docs/adr/0064-one-rule-on-each-servicebus-subscription.md)).
 - **Proof:** the Prove stage checks that every service is available, every migration ran, no Workload ID pod holds a
   password, the realm's issuer is the public address, a wrong Keycloak password is refused, default-deny holds and a
   workload reaches only its own endpoints, and Service Bus, Key Vault, mutual TLS and Azure Monitor work as they do
@@ -313,7 +314,8 @@ platform from no cluster and passed the smoke and end-to-end tests
 - **An independent penetration test** (M14.1b), by an outside tester.
 - **Phase 15, the Azure deployment, in progress:** the gateway and console behind the WAF, the data stores, Keycloak,
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
-  checks in the pipeline. The demo seed and simulator are added, their first run pending. Next are the smoke test
+  checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
+  review, and the simulator streams the demo fleet through the gateway. Next are the smoke test
   and the full flow through the public address, signing with a rolling release, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
