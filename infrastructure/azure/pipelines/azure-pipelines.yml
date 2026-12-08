@@ -10,6 +10,9 @@
 #                    mutual TLS and Application Insights
 #   Flow             the smoke test, then the full flow from a fault to its closure, both through
 #                    the WAF, as `make smoke-test` and `make full-flow-check` run locally
+#   Release          the migrations, then every Deployment rolled to a new revision with no
+#                    request through the WAF failing, then a broken Web BFF rolled back by itself,
+#                    then the smoke test again
 #   Remove compute   make azure-down, even if Prove or Deploy failed or the run was cancelled
 #
 # It signs in to Azure through the windops-staging service connection, with workload identity
@@ -41,6 +44,7 @@ trigger:
       - shared/events/src/windops_events/servicebus.py
       - scripts/checks/smoke.py
       - scripts/checks/fleet/full_flow.py
+      - scripts/checks/release.py
       - scripts/lib/database.py
       - scripts/setup/azure_signing.py
       - infrastructure/security/policy-controller
@@ -209,10 +213,47 @@ stages:
                   scriptLocation: inlineScript
                   inlineScript: uv run python -m scripts.setup.azure_deploy flow
 
+      - stage: Release
+        dependsOn: Flow
+        jobs:
+          # Two jobs, so each stays within a hosted job's hour.
+          - job: migrate
+            timeoutInMinutes: 60
+            steps:
+              - template: templates/setup.yml
+              - task: AzureCLI@2
+                displayName: Each service's migrations, before its release
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy migrate
+          - job: release
+            dependsOn: migrate
+            # About 30 Deployments rolled four at a time, then a broken release waited out and
+            # rolled back.
+            timeoutInMinutes: 60
+            steps:
+              - template: templates/setup.yml
+              - task: AzureCLI@2
+                displayName: A rolling release with no downtime, then a broken one rolled back
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy release
+              - task: AzureCLI@2
+                displayName: The smoke test after the releases
+                inputs:
+                  azureSubscription: $(serviceConnection)
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: uv run python -m scripts.setup.azure_deploy smoke
+
       - ${{ if not(parameters.keepRunning) }}:
           - stage: RemoveCompute
             displayName: Remove compute
-            dependsOn: [Deploy, Platform, Demo, Prove, Flow]
+            dependsOn: [Deploy, Platform, Demo, Prove, Flow, Release]
             # Whenever Deploy was reached, so no vCPU is left running: when Prove failed, when Deploy
             # failed, and when the run was cancelled. always() is what lets it run after a cancel.
             # Not when Validate stopped the run: then Deploy was skipped and nothing was created.

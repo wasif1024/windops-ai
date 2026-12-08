@@ -19,6 +19,8 @@ only value that allows plaintext gRPC.
 | Platform | `make azure-platform`: builds the services' images and pushes them to the registry, writes their settings to Key Vault, installs cert-manager with the internal CA, deploys the Collector, gives each service its database and Entra login, runs the migrations, then deploys the gateway, console and services, and loads the gateway's routes | |
 | Demo | `make azure-demo`: the demo seed against AKS, as `make seed-demo` runs locally: roles, tenants, assets, devices, documents and a rehearsed case in each demo tenant, then the simulator ([ADR 0063](adr/0063-the-demo-seeded-on-aks.md)) | |
 | Prove | The AKS nodes are Ready, events pass their five-scenario contract on Service Bus, and the services prove Workload ID, Key Vault, mutual TLS and Application Insights (below) | |
+| Flow | `make azure-smoke`, then `make azure-flow`: the smoke test and the full flow, from a fault to its closure, through the WAF ([ADR 0065](adr/0065-the-smoke-test-and-full-flow-through-the-waf.md)) | |
+| Release | `make azure-migrate`, then `make azure-release`: every Deployment rolled to a new revision while a watcher asks the public address every second and no request may fail, then a broken Web BFF release that never becomes ready and is rolled back, then the smoke test again ([ADR 0067](adr/0067-rolling-releases-and-rollback-on-aks.md)) | |
 | Remove compute | `make azure-down`, when Prove or Deploy failed and when the run was cancelled, so no vCPU is left running | back to about $20 a month |
 
 Cancelling a run stops only the agent: Azure Resource Manager keeps creating resources. So Remove compute still runs

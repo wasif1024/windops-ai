@@ -793,6 +793,32 @@ def check(config: dict[str, Any], name: str) -> int:
     return run_check(name, config, outputs, use_cluster(config, outputs))
 
 
+def migrate(config: dict[str, Any]) -> int:
+    """Each service's migrations against the deployed platform, before a release rolls."""
+    from scripts.setup.azure_platform import image_tag
+    from scripts.setup.azure_platform import migrate as run_migrations
+
+    outputs = deployed_outputs(config)
+    if not outputs.get("clusterName"):
+        raise AzureError("No cluster in the last deployment: run `make azure-up` first")
+    allow_this_machine(config, outputs)
+    run_migrations(use_cluster(config, outputs), outputs["registryName"], image_tag())
+    return 0
+
+
+def release(config: dict[str, Any]) -> int:
+    """Roll every Deployment to a new revision with no downtime, then release a broken Web BFF,
+    which must be rolled back (ADR 0067)."""
+    from scripts.setup.azure_platform import image_tag, run_check
+
+    outputs = deployed_outputs(config)
+    if not outputs.get("clusterName"):
+        raise AzureError("No cluster in the last deployment: run `make azure-up` first")
+    allow_this_machine(config, outputs)
+    label = f"{image_tag()}-{os.environ.get('BUILD_BUILDID') or time.strftime('%H%M%S')}"
+    return run_check("release", config, outputs, use_cluster(config, outputs), [label])
+
+
 def logs_query(since: str, pod: str) -> str:
     """Kusto for the workloads' container logs, which Log Analytics keeps after the cluster goes."""
     if not re.fullmatch(r"\d+[mhd]", since) or not re.fullmatch(r"[a-z0-9-]*", pod):
@@ -859,6 +885,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("prove", help="check the deployed platform")
     commands.add_parser("smoke", help="the smoke test, through the WAF")
     commands.add_parser("flow", help="the full flow from a fault to its closure, through the WAF")
+    commands.add_parser("migrate", help="each service's migrations, before a release")
+    commands.add_parser("release", help="a rolling release, then a broken one rolled back")
     keys_parser = commands.add_parser("keys", help="put provider keys from .env into Key Vault")
     keys_parser.add_argument("settings", nargs="+", metavar="SETTING", help="like OPENAI_API_KEY")
     commands.add_parser("stop-postgres", help="stop PostgreSQL when no cluster uses it")
@@ -886,6 +914,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return prove(config)
         if arguments.command in ("smoke", "flow"):
             return check(config, arguments.command)
+        if arguments.command == "migrate":
+            return migrate(config)
+        if arguments.command == "release":
+            return release(config)
         if arguments.command == "keys":
             return keys(config, arguments.settings)
         if arguments.command == "stop-postgres":

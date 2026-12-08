@@ -113,7 +113,7 @@ def test_migrations_run_after_the_seed_writes_the_identity_services_secrets() ->
     source = (azure_services.REPOSITORY / "scripts/setup/azure_platform.py").read_text()
     start = source.index("def deploy_platform(")
     deploy = source[start : source.index("# ---", start)]
-    migrations = deploy.index("for workload in DATABASE_WORKLOADS:")
+    migrations = deploy.index("migrate(context, registry, tag)")
     assert deploy.index("seed_realm(") < migrations < deploy.index("apply(context, services)")
     assert deploy.index("run_migrations.run_job(yaml.safe_dump(job)") < deploy.index(
         "deploy_keycloak("

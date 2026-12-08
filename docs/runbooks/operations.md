@@ -48,6 +48,10 @@ kubectl --context windops rollout status deploy/windops-<service> --namespace <n
 
 Rehearsed on 2026-12-03 with `windops-sample-responder`: back to the previous digest, ready, then forward again.
 
+On Azure the pipeline's Release stage does this by itself: a release that is not ready in time is rolled back,
+and the stage fails ([ADR 0067](../adr/0067-rolling-releases-and-rollback-on-aks.md)). `make azure-release` runs the same
+rolling release and broken release against the deployed platform.
+
 **Confirm:** the image's digest, from `kubectl --context windops get deploy windops-<service> --namespace <namespace>
 --output=jsonpath='{.spec.template.spec.containers[0].image}'`, is the one before the release.
 
