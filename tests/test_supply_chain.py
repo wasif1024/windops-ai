@@ -365,3 +365,11 @@ def test_make_infra_checks_signatures_before_any_workload_of_ours() -> None:
 
 def test_make_cluster_starts_the_registry() -> None:
     assert "infrastructure/security/registry" in makefile_target("cluster")
+
+
+def test_the_frontend_takes_alpines_fixes_and_still_runs_unprivileged() -> None:
+    """Its base is the newest nginx image, yet Alpine's fixes reach the repository first, and the
+    release scan refuses a fixable high or critical vulnerability (ADR 0066)."""
+    final = (ROOT / "frontend/Dockerfile").read_text().split("\nFROM ")[-1]
+    assert final.index("USER root") < final.index("RUN apk upgrade --no-cache")
+    assert final.rstrip().splitlines()[-2:] == ["USER 101", "EXPOSE 8080"]

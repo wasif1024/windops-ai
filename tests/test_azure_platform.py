@@ -288,7 +288,7 @@ def test_the_images_are_built_for_the_nodes_platform(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(azure_platform, "az", lambda *_: "")
     monkeypatch.setattr(azure_signing, "ensure_key", lambda vault: commands.append(["key", vault]))
 
-    def publish(reference: str, vault: str) -> str:
+    def publish(reference: str, vault: str, exceptions: object = None) -> str:
         commands.append(["publish", reference, vault])
         return "sha256:a"
 
@@ -463,7 +463,7 @@ def test_each_image_leaves_the_agent_once_the_registry_has_it(
 
     monkeypatch.setattr(subprocess, "run", run)
 
-    def publish(reference: str, vault: str) -> str:
+    def publish(reference: str, vault: str, exceptions: object = None) -> str:
         commands.append(["scan, push and sign", reference, vault])
         return "sha256:a"
 

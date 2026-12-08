@@ -17,6 +17,7 @@ The policies are the local ones, with our images matched by the registry's name.
 the two third-party images in those namespaces, still pass only at their pinned digests.
 """
 
+import datetime
 import json
 import os
 import subprocess
@@ -25,6 +26,8 @@ import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from scripts.setup.azure_deploy import AzureError, az
 from scripts.setup.local_secrets import IMAGE_SIGNING_SECRET
@@ -87,18 +90,40 @@ def fetch_database() -> None:
             _fetched = True
 
 
-def scan_command(reference: str) -> list[str]:
-    """A refusal for any high or critical vulnerability that has a fix, as CI's image scan."""
+def scan_command(reference: str, exceptions: Path | None = None) -> list[str]:
+    """A refusal for any high or critical vulnerability that has a fix, as CI's image scan. An
+    image may name a file of exceptions, each with its reason and an expiry date."""
     return [
         "trivy", "image", "--quiet", "--scanners=vuln", f"--severity={SEVERITIES}",
         "--ignore-unfixed", "--exit-code=1", "--skip-db-update", "--cache-backend=memory",
-        "--format=table", reference,
+        "--format=table", *([f"--ignorefile={exceptions}"] if exceptions else []), reference,
     ]  # fmt: skip
 
 
-def scan(reference: str) -> None:
+def lapsed(exceptions: Path, today: datetime.date | None = None) -> list[str]:
+    """The exceptions past their expiry date. Trivy may still honour one, so the scan checks."""
+    today = today or datetime.datetime.now(datetime.UTC).date()
+    entries = (yaml.safe_load(exceptions.read_text()) or {}).get("vulnerabilities") or []
+    found = []
+    for entry in entries:
+        expiry = entry.get("expired_at")
+        if not isinstance(expiry, datetime.date) or not entry.get("statement"):
+            found.append(f"{entry.get('id')} (it needs a statement and an expired_at date)")
+        elif expiry <= today:
+            found.append(f"{entry['id']} (expired {expiry})")
+    return found
+
+
+def scan(reference: str, exceptions: Path | None = None) -> None:
+    if exceptions and (expired := lapsed(exceptions)):
+        raise AzureError(
+            f"{reference}'s scan exceptions need review before it is pushed: {', '.join(expired)}"
+            f" in {exceptions.name}"
+        )
     fetch_database()
-    scanned = subprocess.run(scan_command(reference), capture_output=True, text=True, check=False)
+    scanned = subprocess.run(
+        scan_command(reference, exceptions), capture_output=True, text=True, check=False
+    )
     if scanned.returncode != 0:
         raise AzureError(
             f"{reference} has a fixable high or critical vulnerability, so it is not pushed:\n"
@@ -149,9 +174,9 @@ def sign(reference: str, digest: str, vault: str) -> None:
         raise AzureError(f"Could not sign {reference}: {signed.stderr.strip()[-1000:]}")
 
 
-def publish(reference: str, vault: str) -> str:
+def publish(reference: str, vault: str, exceptions: Path | None = None) -> str:
     """Scan the built image, push it, sign its digest, and return the digest."""
-    scan(reference)
+    scan(reference, exceptions)
     digest = push(reference)
     sign(reference, digest, vault)
     return digest

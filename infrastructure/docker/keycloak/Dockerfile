@@ -10,7 +10,10 @@ COPY azure/pom.xml .
 RUN mvn --batch-mode --quiet dependency:copy-dependencies \
       -DincludeScope=runtime -DoutputDirectory=/build/providers
 
-FROM quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
+# Keycloak's rebuild of 26.8.2 on a refreshed base, younger than the two weeks base images otherwise
+# wait: it fixes OpenJDK and sqlite, which the release scan refused in every older image. Its one
+# finding left, in Keycloak's own Guava, is an expiring exception (ADR 0066, keycloak.trivyignore.yaml).
+FROM quay.io/keycloak/keycloak:26.8.2-4@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
 COPY --from=entra /build/providers/ /opt/keycloak/providers/
 # Under /auth, behind the gateway. Health and metrics stay at / on the management port.
 RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --metrics-enabled=true --event-metrics-user-enabled=true \

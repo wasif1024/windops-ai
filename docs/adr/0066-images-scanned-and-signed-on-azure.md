@@ -46,6 +46,25 @@ fails naming it. Trivy's database is fetched once a run, and the scans read it f
 and one on an image from outside our registry is refused. A dry run passes through the admission webhooks without
 starting anything.
 
+### The first run
+
+Key Vault made the key, and 29 images were scanned, pushed and signed. Then the scan refused the console's image:
+its base, the newest `nginx-unprivileged` Alpine image, predates Alpine's fixes to musl, zlib, libxslt and BusyBox's
+`ssl_client`. The console's Dockerfile now runs `apk upgrade` on that base, as root, then drops back to its
+unprivileged user. Its base stays pinned by digest; only Alpine's own fixes are taken at build time.
+
+Keycloak's image, scanned next, would have been refused too, and no Keycloak image passes: 26.8.1 has fixable
+OpenJDK, sqlite and Guava findings, 26.8.2-3 still sqlite and Guava, and 26.8.2-4, Keycloak's rebuild of the same
+release on a refreshed base, only Guava, which Keycloak has not upgraded yet. So:
+
+- **Keycloak moves to 26.8.2-4**, pinned by digest, though it is younger than the two weeks base images otherwise
+  wait. That rule guards against a compromised new release; this is the vendor's rebuild of a release we would
+  take anyway, to pick up its base's security fixes.
+- **The one Guava CVE is an exception**, in `infrastructure/docker/keycloak/keycloak.trivyignore.yaml`, for that
+  exact package and Keycloak's image only. Each exception must give its reason and an expiry date; the scan refuses
+  the image once one has passed, without relying on Trivy to honour it, so it is looked at again by the end of
+  January 2027. No other image takes an exceptions file.
+
 ## Consequences
 
 - An unsigned image, one signed by another key, or one from anywhere else cannot start in the windops namespaces on

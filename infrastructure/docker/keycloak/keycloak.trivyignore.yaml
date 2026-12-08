@@ -1,0 +1,13 @@
+# What the release scan accepts in Keycloak's image, and only there (ADR 0066). Each entry names
+# the exact package, why it is accepted, and when it must be looked at again: after that date
+# Trivy reports it, and the scan refuses the image until Keycloak ships the fix or this is renewed.
+vulnerabilities:
+  - id: CVE-2026-102554
+    purls:
+      - pkg:maven/com.google.guava/guava@33.6.0-jre
+    statement: >-
+      Keycloak's own Guava, in /opt/keycloak/lib. No Keycloak image has the fix yet (26.8.2-4, of
+      2026-12-07, still ships 33.6.0). A denial of service while deserializing: Keycloak is
+      reached only through the WAF and APISIX, which limit request size and rate, and runs with
+      memory limits, so the worst case is a restarted pod. Upgrade Keycloak when it ships 33.7.2.
+    expired_at: 2027-01-31

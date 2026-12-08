@@ -27,6 +27,8 @@ from scripts.setup.azure_deploy import az
 REPOSITORY = Path(__file__).resolve().parents[2]
 MANIFESTS = REPOSITORY / "infrastructure" / "security" / "keycloak"
 IMAGE_CONTEXT = REPOSITORY / "infrastructure" / "docker" / "keycloak"
+# What the release scan accepts in Keycloak's image alone, each with its reason and expiry.
+EXCEPTIONS = IMAGE_CONTEXT / "keycloak.trivyignore.yaml"
 NAME = "windops-keycloak"
 NAMESPACE = "windops-system"
 # Its own database on the Azure server. Locally it is "keycloak"; the provisioning Job takes only
@@ -67,7 +69,7 @@ def push_image(registry: str, tag: str, vault: str) -> None:
         ["docker", "build", "--quiet", "--platform", "linux/amd64", "--tag", reference,
          str(IMAGE_CONTEXT)], check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
-    azure_signing.publish(reference, vault)
+    azure_signing.publish(reference, vault, EXCEPTIONS)
     # The registry has it now, and the agent's disk is small (azure_platform.build_and_push).
     subprocess.run(["docker", "image", "rm", reference], check=False, stdout=subprocess.DEVNULL)
 
