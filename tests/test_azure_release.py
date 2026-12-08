@@ -2,9 +2,11 @@
 
 import json
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from scripts.checks import release
@@ -146,3 +148,27 @@ def test_the_release_stage_migrates_then_rolls_then_smoke_tests() -> None:
     assert "scripts/checks/release.py" in PIPELINE
     # Each job within a hosted job's hour.
     assert stage.count("timeoutInMinutes: 60") == 2 and "dependsOn: migrate" in stage
+
+
+def test_the_watcher_runs_as_a_thread_and_keeps_each_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real watcher, its requests answered here: the first fleet call fails, the rest pass."""
+    answers: list[str] = []
+
+    def get(url: str, **options: Any) -> httpx.Response:
+        answers.append(url)
+        if url.endswith("/fleet") and answers.count(url) == 1:
+            return httpx.Response(502, text="Bad Gateway")
+        return httpx.Response(200, text="ok")
+
+    class Signed:
+        def headers(self) -> dict[str, str]:
+            return {"Authorization": "Bearer token"}
+
+    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(release, "EVERY_SECONDS", 0.01)
+    monkeypatch.setattr(release, "SETTLE_SECONDS", 0.05)
+    asked, failed = release.watching(Signed(), lambda: time.sleep(0.1))  # type: ignore[arg-type]
+    assert asked >= 8 and len(answers) == asked
+    assert len(failed) == 1 and "the operator's fleet: 502" in failed[0]
