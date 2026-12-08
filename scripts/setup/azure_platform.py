@@ -321,12 +321,21 @@ def write_vault(vault: str, documents: Sequence[dict[str, Any]], outputs: dict[s
                "--file", str(path), "--output", "none")  # fmt: skip
 
 
+# The Investigation Service verifies completed work after this window: an hour unless set.
+VERIFICATION_WINDOW = "WINDOPS_VERIFICATION_WINDOW_MINUTES"
+STAGING_WINDOW_MINUTES = "2"
+
+
 def settings_data(outputs: dict[str, Any], tag: str) -> dict[str, str]:
     """windops-settings on Azure: the shared defaults, with Azure's own values over them."""
     data = settings.cluster_settings()
     public = f"https://{outputs['gatewayFqdn']}"
+    environment = settings.load().get("AZURE_ENVIRONMENT") or "staging"
+    if environment == "staging":
+        # The test stage: its full flow waits out the window after the work, as locally.
+        data.setdefault(VERIFICATION_WINDOW, STAGING_WINDOW_MINUTES)
     data |= {
-        "WINDOPS_ENVIRONMENT": settings.load().get("AZURE_ENVIRONMENT") or "staging",
+        "WINDOPS_ENVIRONMENT": environment,
         "WINDOPS_VERSION": tag,
         # Entra sign-in and Service Bus follow from the environment (ADR 0006).
         "WINDOPS_DATABASE_AUTH": "auto",

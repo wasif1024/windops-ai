@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from scripts.lib import settings
 from scripts.setup import azure_deploy, azure_gateway, azure_platform, azure_services, azure_stores
 from scripts.setup.azure_platform import (
     BUILT,
@@ -223,6 +224,19 @@ def test_the_cluster_settings_point_at_azure_and_hold_no_secret(outputs: dict[st
     assert data["WINDOPS_DATABASE_AUTH"] == data["WINDOPS_EVENTS_BACKEND"] == "auto"
     assert not any(re.search(r"(PASSWORD|SECRET|KEY)$", name) for name in data)
     assert not any(name.startswith("AZURE_") for name in data)
+
+
+def test_staging_verifies_completed_work_within_the_flow_checks_wait(
+    outputs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pipeline has no .env, and the service's default window is an hour: the full flow waits
+    ten minutes for the verification."""
+    real = settings.load
+    without = {k: v for k, v in real().items() if k != "WINDOPS_VERIFICATION_WINDOW_MINUTES"}
+    monkeypatch.setattr(settings, "load", lambda: without)
+    assert settings_data(outputs, TAG)["WINDOPS_VERIFICATION_WINDOW_MINUTES"] == "2"
+    monkeypatch.setattr(settings, "load", lambda: {**without, "AZURE_ENVIRONMENT": "production"})
+    assert "WINDOPS_VERIFICATION_WINDOW_MINUTES" not in settings_data(outputs, TAG)
 
 
 def test_the_collector_is_filled_in_for_application_insights(outputs: dict[str, Any]) -> None:
