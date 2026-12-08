@@ -31,9 +31,11 @@ PLANNED_MARK = "#94A3B8"
 # What runs where, from the code, so the picture cannot drift. On Azure: the services the pipeline
 # deploys and proves (scripts/setup/azure_platform.py), and the platform pods it installs.
 ON_AZURE_PLATFORM = frozenset({
-    "Collector", "Prometheus agent", "Key Vault CSI", "cert-manager",
+    "Collector", "Prometheus", "Key Vault CSI", "cert-manager",
     # Phase 15 steps 1 and 2 (ADR 0058, ADR 0059).
     "Keycloak", "Redis", "Qdrant",
+    # Step 6: only images signed in Key Vault run in the windops namespaces (ADR 0066).
+    "Policy controller",
 })  # fmt: skip
 # How this view names a workload where its title-cased name differs.
 LABELS = {
@@ -96,9 +98,10 @@ UTILITY = (
     ("Redis", "cache", GREY),
     ("Qdrant", "vector search", GREY),
     ("Collector", "OpenTelemetry", GREY),
-    ("Prometheus agent", "managed", GREY),
+    ("Prometheus", "managed agent", GREY),
     ("Key Vault CSI", "secrets", GREY),
     ("cert-manager", "mutual TLS", GREY),
+    ("Policy controller", "signed images only", GREY),
 )
 
 
@@ -426,7 +429,7 @@ def build_kubernetes_view() -> None:
     for index, name in enumerate(MCP):
         pod(c, 476 + (index % 2) * 108, 700 + (index // 2) * 84, name, GREY)
     namespace_box(c, 660, 640, 1280, 876, "Utility services", "windops-data, windops-observability")
-    utility_x = [716 + index * 101 for index in range(len(UTILITY))]
+    utility_x = [708 + index * 87 for index in range(len(UTILITY))]
     for x, (name, note, faces) in zip(utility_x, UTILITY, strict=True):
         pod(c, x, 720, name, faces, note)
 
@@ -454,9 +457,9 @@ def build_kubernetes_view() -> None:
     pipeline(c, 155, bottom - 4)
     caption(c, 155, bottom + 40, "Azure Pipelines", "after an approval")
     registry(c, 410, bottom)
-    caption(c, 410, bottom + 46, "Azure Container Registry", "")
+    caption(c, 410, bottom + 46, "Azure Container Registry", "scanned, then signed in Key Vault")
     dashed(c, [(256, bottom), (366, bottom)], INK)
-    arrow_label(c, 311, bottom - 18, "docker push")
+    arrow_label(c, 311, bottom - 18, "scan, sign, push")
     dashed(c, [(500, 892), (452, bottom - 32)], INK)
     arrow_label(c, 520, 930, "image pull")
     dashed(c, [(155, bottom - 66), (155, 780), (402, 780)], INK)

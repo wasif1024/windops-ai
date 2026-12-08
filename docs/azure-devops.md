@@ -75,6 +75,16 @@ make azure-logs SINCE=6h POD=windops-postgres-provision
 
 A failed migration or setup Job also prints its last 20 log lines in the Platform step's own log.
 
+## Known-good states
+
+Each tag marks a commit whose whole pipeline run passed, from Deploy to Flow. If a later change breaks a stage, compare
+with the tag (`git diff <tag> main`), or run the pipeline on it: **Run pipeline**, then choose the tag under
+*Branch/tag*.
+
+| Tag | Commit | Proven |
+|---|---|---|
+| `azure-good-2026-12-08` | `9a6b257` | Every image scanned and signed in Key Vault, only signed images admitted on AKS, the demo seeded, and the smoke test and full flow through the WAF (Phase 15 steps 1 to 6a) |
+
 ## Stopping PostgreSQL every night
 
 Azure starts a stopped PostgreSQL server again after 7 days. A second pipeline,
