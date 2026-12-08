@@ -168,7 +168,7 @@ def test_the_check_is_given_what_it_reads_locally_from_the_cluster(
 def test_the_flow_stage_runs_after_prove_and_before_the_compute_is_removed() -> None:
     flow = PIPELINE.index("- stage: Flow")
     assert PIPELINE.index("- stage: Prove") < flow < PIPELINE.index("- stage: RemoveCompute")
-    assert "dependsOn: [Deploy, Platform, Demo, Prove, Flow]" in PIPELINE
+    assert "dependsOn: [Deploy, Platform, Demo, Prove, Flow, Release]" in PIPELINE
     stage = PIPELINE[flow : PIPELINE.index("- stage: RemoveCompute")]
     assert stage.index("azure_deploy smoke") < stage.index("azure_deploy flow")
 

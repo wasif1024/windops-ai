@@ -256,7 +256,7 @@ def test_the_pipeline_deploys_the_platform_then_seeds_the_demo_before_prove() ->
     assert order == sorted(order)
     assert "azure_deploy platform" in text and "azure_deploy demo" in text
     # The compute goes whichever of them failed.
-    assert "dependsOn: [Deploy, Platform, Demo, Prove, Flow]" in text
+    assert "dependsOn: [Deploy, Platform, Demo, Prove, Flow, Release]" in text
     assert "tests/test_azure_platform.py" in text
 
 

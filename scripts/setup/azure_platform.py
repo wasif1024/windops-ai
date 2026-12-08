@@ -539,7 +539,22 @@ def service_documents(
             for container in document["spec"]["template"]["spec"]["containers"]:
                 if container["image"].startswith(LOCAL_REGISTRY):
                     container["image"] = image_reference(registry, name, tag)
-    return [azure_gateway.internal_load_balancer(d) for d in documents]
+    return [drain_before_stop(azure_gateway.internal_load_balancer(d)) for d in documents]
+
+
+# How long a stopping pod goes on answering, once it is out of its Service's endpoints, before it is
+# told to stop. Without it, calls still routed to it fail while a release rolls (ADR 0067).
+DRAIN_SECONDS = 5
+
+
+def drain_before_stop(document: dict[str, Any]) -> dict[str, Any]:
+    """Each container of a Deployment pauses before it stops, so a rolling release drops no call."""
+    if document["kind"] == "Deployment":
+        for container in document["spec"]["template"]["spec"]["containers"]:
+            container.setdefault("lifecycle", {}).setdefault(
+                "preStop", {"sleep": {"seconds": DRAIN_SECONDS}}
+            )
+    return document
 
 
 DATABASE_WORKLOADS = tuple(workload for workload in BUILT if has_database(workload))
@@ -605,16 +620,7 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
     azure_services.write_mounted_secrets(vault, lambda documents: apply(context, documents))
     # After the seed: a Job mounts its service's whole SecretProviderClass, and the Identity
     # Service's names the client secrets the seed writes. A missing one fails the mount.
-    print("Running each service's migrations, signed in as the service")
-    try:
-        for workload in DATABASE_WORKLOADS:
-            path = source(workload) / "deploy"
-            manifest = migration_job(
-                path / "migrate-job.yaml", image_reference(registry, workload, tag), workload
-            )
-            run_migrations.run_job(yaml.safe_dump(manifest), context=context)
-    except run_migrations.MigrationError as error:
-        raise AzureError(str(error)) from error
+    migrate(context, registry, tag)
     print(f"Deploying {len(WORKLOADS)} services")
     apply(context, services)
     for name, namespace in workload_namespaces(services).items():
@@ -633,6 +639,20 @@ def deploy_platform(config: dict[str, Any], outputs: dict[str, Any], context: st
             f"--namespace={OBSERVABILITY}", "--timeout=300s")  # fmt: skip
     print(f"Deployed {len(WORKLOADS)} services, release {tag}")
     return 0
+
+
+def migrate(context: str, registry: str, tag: str) -> None:
+    """Each service's migrations, signed in as the service, before its release rolls."""
+    print("Running each service's migrations, signed in as the service")
+    try:
+        for workload in DATABASE_WORKLOADS:
+            path = source(workload) / "deploy"
+            manifest = migration_job(
+                path / "migrate-job.yaml", image_reference(registry, workload, tag), workload
+            )
+            run_migrations.run_job(yaml.safe_dump(manifest), context=context)
+    except run_migrations.MigrationError as error:
+        raise AzureError(str(error)) from error
 
 
 def seed_demo_secret(vault: str, name: str) -> str:
@@ -688,7 +708,11 @@ def seed_demo(outputs: dict[str, Any], context: str) -> int:
 
 
 # The checks that run on Azure as locally, through the WAF (ADR 0065), by their modules.
-CHECKS = {"smoke": "scripts.checks.smoke", "flow": "scripts.checks.fleet.full_flow"}
+CHECKS = {
+    "smoke": "scripts.checks.smoke",
+    "flow": "scripts.checks.fleet.full_flow",
+    "release": "scripts.checks.release",
+}
 PROMETHEUS_RESOURCE = "https://prometheus.monitor.azure.com"
 
 
@@ -731,15 +755,19 @@ def check_environment(
     }
 
 
-def run_check(name: str, config: dict[str, Any], outputs: dict[str, Any], context: str) -> int:
-    """The smoke test or the full flow, against AKS through the WAF, as `make smoke-test` and
-    `make full-flow-check` run locally."""
+def run_check(
+    name: str, config: dict[str, Any], outputs: dict[str, Any], context: str,
+    arguments: Sequence[str] = (),
+) -> int:  # fmt: skip
+    """The smoke test, the full flow or the release check, against AKS through the WAF, as
+    `make smoke-test` and `make full-flow-check` run locally."""
     with tempfile.TemporaryDirectory() as folder:
         environment = check_environment(config, outputs, context, Path(folder))
         print(f"Running the {name} check through https://{outputs['gatewayFqdn']}", flush=True)
         result = subprocess.run(
-            [sys.executable, "-m", CHECKS[name]], cwd=REPOSITORY, env=environment, check=False
-        )
+            [sys.executable, "-m", CHECKS[name], *arguments],
+            cwd=REPOSITORY, env=environment, check=False,
+        )  # fmt: skip
     if result.returncode != 0:
         raise AzureError(f"The {name} check failed: its output says why")
     return 0

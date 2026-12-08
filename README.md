@@ -244,6 +244,11 @@ the platform onto it, proves it, and deletes the compute again:
   their fixes, a Guava CVE in Keycloak that no release has fixed yet (one explained exception, expiring 2027-01-31),
   and staging verifying completed work after an hour; each is fixed. The run that proved it all is tagged
   [`azure-good-2026-12-08`](docs/azure-devops.md#known-good-states), to return to if a later change breaks the stage.
+- **Rolling releases and rollback (step 6, second half, its first run pending):** a Release stage runs the
+  migrations, then rolls every Deployment to a new revision, four at a time, each pod pausing before it stops, while a
+  watcher asks the public address through the WAF every second and no request may fail. It then releases a broken Web
+  BFF, which never becomes ready and is rolled back by itself, and runs the smoke test again
+  ([ADR 0067](docs/adr/0067-rolling-releases-and-rollback-on-aks.md)).
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).
@@ -340,8 +345,8 @@ platform from no cluster and passed the smoke and end-to-end tests
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
   checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
   review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow pass through
-  the WAF on every run. Images are scanned, signed in Key Vault and checked at admission on AKS. Next are a rolling
-  release with its rollback, the PDPL data-residency review, and the exit gate.
+  the WAF on every run. Images are scanned, signed in Key Vault and checked at admission on AKS. A rolling release
+  and its rollback are added, their first run pending. Next are the PDPL data-residency review and the exit gate.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 
