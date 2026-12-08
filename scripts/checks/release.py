@@ -132,7 +132,7 @@ def roll_broken(label: str) -> None:
 # ----------------------------------------------------------------------------------- the watcher
 
 
-@dataclass
+@dataclass(eq=False)  # A thread: compared and hashed by identity.
 class Watcher(threading.Thread):
     """Asks the public address, through the WAF, every second, and keeps each failure."""
 
