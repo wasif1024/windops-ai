@@ -240,6 +240,9 @@ the platform onto it, proves it, and deletes the compute again:
   high or critical vulnerability before it is pushed. Key Vault then signs each digest with a key that cannot leave
   it, and the same policy controller as locally lets only those signed images run in the windops namespaces,
   reading the registry by its own Workload ID ([ADR 0066](docs/adr/0066-images-scanned-and-signed-on-azure.md)).
+  The first run signed 29 images in Key Vault, then the scan stopped the console's image on Alpine packages fixed
+  after its nginx base was published; it now takes Alpine's fixes as it is built. Keycloak moves to its 26.8.2
+  rebuild, with one expiring, explained exception for a Guava CVE that no Keycloak image has fixed yet.
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).

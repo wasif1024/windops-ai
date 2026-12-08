@@ -10,6 +10,10 @@ COPY src ./src
 RUN npm run build:app
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+# Alpine's security fixes, which reach its repository before a new nginx image is published: the
+# release scan refuses an image with a fixable high or critical vulnerability (ADR 0066).
+USER root
+RUN apk upgrade --no-cache
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Run by the image's entrypoint before nginx starts: it writes /config.json from the settings.

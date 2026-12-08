@@ -20,7 +20,7 @@ def test_the_image_is_scanned_then_pushed_then_its_digest_signed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     steps: list[str] = []
-    monkeypatch.setattr(azure_signing, "scan", lambda reference: steps.append("scan"))
+    monkeypatch.setattr(azure_signing, "scan", lambda reference, exceptions: steps.append("scan"))
 
     def push(reference: str) -> str:
         steps.append("push")
@@ -179,3 +179,35 @@ def test_nothing_to_sign_is_left_on_the_agent(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(subprocess, "run", run)
     azure_signing.sign(REFERENCE, DIGEST, "kv")
     assert seen["AZURE_AUTH_METHOD"] == "cli" and "COSIGN_PASSWORD" not in seen
+
+
+def test_keycloaks_one_exception_is_its_own_explained_and_expiring(tmp_path: Path) -> None:
+    import datetime
+
+    from scripts.setup import azure_keycloak
+
+    exceptions = azure_keycloak.EXCEPTIONS
+    entries = yaml.safe_load(exceptions.read_text())["vulnerabilities"]
+    assert [e["id"] for e in entries] == ["CVE-2026-102554"]
+    assert entries[0]["purls"] == ["pkg:maven/com.google.guava/guava@33.6.0-jre"]
+    assert azure_signing.lapsed(exceptions, datetime.date(2027, 1, 30)) == []
+    assert azure_signing.lapsed(exceptions, datetime.date(2027, 1, 31))
+    assert "--ignorefile=" + str(exceptions) in azure_signing.scan_command(REFERENCE, exceptions)
+    assert not any("ignorefile" in part for part in azure_signing.scan_command(REFERENCE))
+    unexplained = tmp_path / "x.yaml"
+    unexplained.write_text("vulnerabilities:\n  - id: CVE-1\n    expired_at: 2099-01-01\n")
+    assert azure_signing.lapsed(unexplained) == [
+        "CVE-1 (it needs a statement and an expired_at date)"
+    ]
+
+
+def test_an_expired_exception_stops_the_image_before_it_is_scanned(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    expired = tmp_path / "expired.yaml"
+    expired.write_text(
+        "vulnerabilities:\n  - id: CVE-1\n    statement: why\n    expired_at: 2020-01-01\n"
+    )
+    monkeypatch.setattr(azure_signing, "fetch_database", lambda: pytest.fail("scanned"))
+    with pytest.raises(AzureError, match="CVE-1 \\(expired 2020-01-01\\)"):
+        azure_signing.scan(REFERENCE, expired)
