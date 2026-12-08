@@ -236,13 +236,16 @@ the platform onto it, proves it, and deletes the compute again:
   its admin key is kept in Key Vault ([ADR 0062](docs/adr/0062-apisix-behind-the-waf-on-aks.md)).
 - **Every service, the agent runtime and the MCP servers:** built and pushed to Container Registry four at a time,
   each with its own Entra identity and no stored password ([ADR 0060](docs/adr/0060-every-service-on-aks.md)).
-- **Scanned and signed images (step 6, first half, its first run pending):** Trivy refuses an image with a fixable
+- **Scanned and signed images (step 6, first half, signed and admitted on AKS 2026-12-08):** Trivy refuses an image with a fixable
   high or critical vulnerability before it is pushed. Key Vault then signs each digest with a key that cannot leave
   it, and the same policy controller as locally lets only those signed images run in the windops namespaces,
   reading the registry by its own Workload ID ([ADR 0066](docs/adr/0066-images-scanned-and-signed-on-azure.md)).
   The first run signed 29 images in Key Vault, then the scan stopped the console's image on Alpine packages fixed
   after its nginx base was published; it now takes Alpine's fixes as it is built. Keycloak moves to its 26.8.2
-  rebuild, with one expiring, explained exception for a Guava CVE that no Keycloak image has fixed yet.
+  rebuild, with one expiring, explained exception for a Guava CVE that no Keycloak image has fixed yet. The second
+  run passed Platform and Prove: AKS admitted our signed images and refused an unsigned one. Its full flow then timed
+  out, because staging verified completed work after the service's default hour, not the two minutes the flow check
+  waits for. Staging now sets the window to two minutes, as `.env` does locally.
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).
@@ -339,7 +342,7 @@ platform from no cluster and passed the smoke and end-to-end tests
   every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
   checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
   review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow pass through
-  the WAF on every run. Images are scanned and signed, their first run pending. Next are a rolling release with its
+  the WAF on every run. Images are scanned, signed in Key Vault and checked at admission on AKS. Next are a rolling release with its
   rollback, and the PDPL data-residency review.
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
