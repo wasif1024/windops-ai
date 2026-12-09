@@ -39,9 +39,9 @@ once, and APISIX, which is nginx, exits on SIGTERM without waiting. Those calls 
 one function: change, wait, and on failure undo, wait for the old revision, and fail. So a later release that breaks
 in this stage leaves the platform on its previous revision, not half rolled.
 
-**Each pod pauses five seconds before it stops.** The deploy adds a `preStop` sleep to every container of every
+**Each pod pauses ten seconds before it stops.** The deploy adds a `preStop` sleep to every container of every
 Deployment on Azure. Kubernetes' own sleep action needs no shell in the image, so it works in the distroless images.
-The pause sits within the 30-second grace period. The console's Deployment now names its strategy like the others.
+The pause sits within the 30-second grace period. APISIX looks up an upstream's address again after two seconds, whatever the DNS record's TTL, so it has moved to the new pod well before the old one stops (see the first run, below). The console's Deployment now names its strategy like the others.
 
 **The new revisions run the same images.** One run makes one build, so the rolling release rolls each Deployment to
 the same signed images under a new revision. That exercises everything a release depends on: admission by the policy
@@ -61,3 +61,18 @@ its own name, followed by the rollback.
   migration that changed the schema stays, and is undone from a backup if the previous code cannot work with it.
 - Kubernetes does not roll back by itself. The pipeline does, by watching the rollout. A release applied by hand is
   rolled back by hand, with the commands in the runbook.
+
+## The first run, 2026-12-09
+
+All 32 Deployments rolled in 3 minutes, each ready before its old pod stopped. Of the watcher's 424 requests, 4 failed,
+all to Web BFF and within 6 seconds: two `502`s, then two `504`s.
+
+APISIX's error log, kept in Log Analytics, gave the reason. It was calling the old Web BFF pod's own address,
+`connect() failed (113: No route to host)` and then connect timeouts, until it logged that the address was no longer
+in the list. The services' Services are headless, so gRPC callers can spread their calls across replicas. Their
+names therefore resolve to pod addresses, and APISIX kept each address for the DNS record's TTL. That was longer than
+the old pod's five-second pause. Telemetry ingestion, the other route to a headless Service, failed the same way. The
+console, behind an ordinary Service with one stable address, never did.
+
+So APISIX's `dns_resolver_valid` is now 2 seconds, and the pause before a pod stops is 10 seconds. A test keeps the
+first well under the second.

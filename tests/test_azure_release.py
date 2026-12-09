@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 
 from scripts.checks import release
 from scripts.setup import azure_platform
@@ -172,3 +173,13 @@ def test_the_watcher_runs_as_a_thread_and_keeps_each_failure(
     asked, failed = release.watching(Signed(), lambda: time.sleep(0.1))  # type: ignore[arg-type]
     assert asked >= 8 and len(answers) == asked
     assert len(failed) == 1 and "the operator's fleet: 502" in failed[0]
+
+
+def test_the_gateway_looks_up_pod_addresses_again_well_within_the_drain() -> None:
+    """The first run: APISIX kept a replaced Web BFF pod's address for its DNS record's TTL, past
+    the pod's pause, and four calls failed. A headless Service's name gives pod addresses."""
+    config = yaml.safe_load((ROOT / "services/api-gateway/deploy/configmap.yaml").read_text())
+    apisix = yaml.safe_load(config["data"]["config.yaml"])["apisix"]
+    assert apisix["dns_resolver_valid"] * 3 < azure_platform.DRAIN_SECONDS
+    service = yaml.safe_load((ROOT / "services/web-bff-service/deploy/service.yaml").read_text())
+    assert service["spec"]["clusterIP"] == "None"  # why the gateway sees pods, not one address

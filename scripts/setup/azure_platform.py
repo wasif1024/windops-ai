@@ -543,8 +543,9 @@ def service_documents(
 
 
 # How long a stopping pod goes on answering, once it is out of its Service's endpoints, before it is
-# told to stop. Without it, calls still routed to it fail while a release rolls (ADR 0067).
-DRAIN_SECONDS = 5
+# told to stop. Without it, calls still routed to it fail while a release rolls (ADR 0067). Longer
+# than the gateway keeps an upstream's address, with room to spare.
+DRAIN_SECONDS = 10
 
 
 def drain_before_stop(document: dict[str, Any]) -> dict[str, Any]:
