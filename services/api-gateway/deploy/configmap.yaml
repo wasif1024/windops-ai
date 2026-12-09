@@ -12,6 +12,10 @@ data:
         - ip: 127.0.0.1
           port: 9080
       enable_ipv6: false
+      # Upstream names are looked up again after 2 seconds, whatever the record's TTL. The services'
+      # Services are headless, so a name gives pod addresses, and a release replaces those pods: an
+      # address kept longer outlives its pod, and calls to it fail (ADR 0067).
+      dns_resolver_valid: 2
       # No "Server: APISIX/<version>" on answers: a version tells an attacker what to try (M14.1).
       enable_server_tokens: false
       enable_control: true
