@@ -100,14 +100,29 @@ def az_json(*arguments: str) -> Any:
 # ------------------------------------------------------------------------------------ settings
 
 
+#: Some networks block one of these, so each is asked in turn until one answers.
+IP_SERVICES = (
+    "https://api.ipify.org",
+    "https://checkip.amazonaws.com",
+    "https://icanhazip.com",
+)
+
+
 def public_ip() -> str:
     """This machine's public IPv4 address, over HTTPS with verified certificates."""
     import ssl
 
     context = ssl.create_default_context(cafile=trust_public_roots())
-    with urllib.request.urlopen("https://api.ipify.org", timeout=10, context=context) as answer:
-        body: bytes = answer.read()
-    return body.decode().strip()
+    failures = []
+    for service in IP_SERVICES:
+        try:
+            # The services are the fixed HTTPS addresses above.
+            with urllib.request.urlopen(service, timeout=10, context=context) as answer:  # noqa: S310
+                body: bytes = answer.read()
+            return str(ipaddress.IPv4Address(body.decode().strip()))
+        except (OSError, ValueError) as error:
+            failures.append(f"{service}: {error}")
+    raise AzureError("Could not find this machine's public address: " + "; ".join(failures))
 
 
 def ip_ranges(value: str) -> list[str]:
