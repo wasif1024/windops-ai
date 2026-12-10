@@ -244,16 +244,18 @@ the platform onto it, proves it, and deletes the compute again:
   their fixes, a Guava CVE in Keycloak that no release has fixed yet (one explained exception, expiring 2027-01-31),
   and staging verifying completed work after an hour; each is fixed. The run that proved it all is tagged
   [`azure-good-2026-12-08`](docs/azure-devops.md#known-good-states), to return to if a later change breaks the stage.
-- **Rolling releases and rollback (step 6, second half, its first run pending):** a Release stage runs the
-  migrations, then rolls every Deployment to a new revision, four at a time, each pod pausing before it stops, while a
-  watcher asks the public address through the WAF every second and no request may fail. It then releases a broken Web
-  BFF, which never becomes ready and is rolled back by itself, and runs the smoke test again
-  ([ADR 0067](docs/adr/0067-rolling-releases-and-rollback-on-aks.md)). Its first run rolled all 32 Deployments in 3 minutes,
-  but 4 of 424 requests failed: the gateway kept a replaced pod's address past the pod's pause. It now looks addresses
-  up again every 2 seconds, and pods pause 10 seconds before stopping. The second run, from a workstation on
-  2026-12-09 because the pipeline's free minutes had run out, had 1 failure in 252: the cluster's own DNS cache still
-  held the old address. The gateway now reaches each service through an ordinary Service with one stable address,
-  and the deploy scripts find the workstation's address through any of three services.
+- **Rolling releases and rollback (step 6, second half, fixed and proven on Minikube; its AKS run waits for
+  pipeline minutes):** a Release stage runs the migrations, then rolls every Deployment to a new revision, four at a
+  time, each pod pausing 10 seconds before it stops, while a watcher asks the public address through the WAF every
+  second and no request may fail. It then releases a broken Web BFF, which never becomes ready and is rolled back by
+  itself, and runs the smoke test again ([ADR 0067](docs/adr/0067-rolling-releases-and-rollback-on-aks.md)).
+
+  | Run | Rolled | Watched requests failed | Cause, and what changed |
+  |---|---|---|---|
+  | 1, 2026-12-09 | 32 Deployments in 3 minutes | 4 of 424 | APISIX kept a replaced pod's address for its DNS TTL; it now looks again every 2 s |
+  | 2, 2026-12-09, from a workstation | 32 Deployments in 3 minutes | 1 of 252 | the cluster's DNS cache still held the old address; the gateway now calls each service through one stable address |
+  | Minikube, 2026-12-10, Web BFF rolled 3 times | old routing / new routing | 36 of 105 / 0 of 108 | the fix, against a control |
+
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).
@@ -295,8 +297,9 @@ the platform onto it, proves it, and deletes the compute again:
   first found the WAF's SQL rules refusing Keycloak's random tokens at random; they now skip those names alone, and
   the WAF's refusals are logged. `keepRunning` keeps the compute afterwards for a browser test.
 
-Still to come in Phase 15: a domain with a trusted certificate (the WAF's is self-signed for now), a rolling release
-with its rollback, and the PDPL review. With compute only while it is used, staging costs about $20 a month idle and a few dollars a run
+Still to come in Phase 15: the Release stage's run on AKS with the gateway fix, a self-hosted pipeline agent (the
+organisation's free hosted minutes ran out on 2026-12-09, which also kept the pipeline from removing the compute; it
+was removed by hand), a domain with a trusted certificate (the WAF's is self-signed for now), and the PDPL review. With compute only while it is used, staging costs about $20 a month idle and a few dollars a run
 ([cost plan](docs/azure-plan.md)). Pod logs stay in Log Analytics after the cluster is gone, and `make azure-logs` reads
 them.
 
