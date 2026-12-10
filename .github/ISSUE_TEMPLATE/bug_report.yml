@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as the documents say it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. For a security issue, please use the private reporting form in SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The commands or steps, ideally from `make dev` on a clean checkout.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The service, screen, command or document, and the commit you ran.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Remove any secrets or tokens first.
+      render: text

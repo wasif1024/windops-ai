@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a capability, rule, evaluation scenario or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What a control room, engineer or operator cannot do today, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: What you would add or change. Say if it touches an agent, a contract or the approval path.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

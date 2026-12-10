@@ -1,0 +1,16 @@
+WindOps AI
+Copyright 2026 wasif1024
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The industry photographs in docs/assets/industry/ were supplied by the project
+owner as licence-free images. They illustrate the industry only; none shows
+WindOps AI or its output.
+
+All turbines, faults, documents, people and organisations in the platform's
+data, demo and evaluation sets are synthetic.
+
+Third-party software the platform builds on (including Apache APISIX,
+Keycloak, Qdrant, PostgreSQL, Redis, NATS, Cilium and the Python and npm
+packages named in pyproject.toml, uv.lock and frontend/package-lock.json) is
+used under its own licence and is not redistributed in this repository.
