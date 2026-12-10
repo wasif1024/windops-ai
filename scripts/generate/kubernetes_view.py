@@ -68,8 +68,13 @@ def status_of(name: str) -> str:
     return PLANNED
 
 
+# The statuses the pods drawn so far have, so the legend names only those.
+SHOWN: set[str] = set()
+
+
 def status_marker(c: Canvas, x: float, y: float, status: str) -> None:
-    """Green: on Azure. An amber ring: running locally, on Azure in Phase 15. Grey: planned."""
+    """Green: on Azure. An amber ring: running locally, not yet on Azure. Grey: planned."""
+    SHOWN.add(status)
     if status == ON_AZURE:
         c.dot(x, y, 6.5, WHITE)
         c.dot(x, y, 5.5, GREEN)
@@ -379,13 +384,7 @@ def build_kubernetes_view() -> None:
         color=SOFT,
     )
 
-    legend = ((ON_AZURE, "on Azure, proven by the pipeline"),
-              (LOCALLY, "runs locally, on Azure in Phase 15"), (PLANNED, "planned"))  # fmt: skip
-    x = 1560.0
-    for status, label in reversed(legend):
-        x -= c.text_width(label, 12.5) + 30
-        status_marker(c, x, 40, status)
-        c.text(x + 12, 40, label, 12.5, color=SOFT)
+    SHOWN.clear()
 
     # The cluster, inside its virtual network.
     dashed_box(c, 404, 118, 1296, 892, BLUE)
@@ -492,6 +491,14 @@ def build_kubernetes_view() -> None:
         "#B45309",
         "mm",
     )
+    # Drawn last, so it names only the statuses the pods above have.
+    legend = ((ON_AZURE, "on Azure, proven by the pipeline"),
+              (LOCALLY, "runs locally, not yet on Azure"), (PLANNED, "planned"))  # fmt: skip
+    right = 1560.0
+    for status, text in reversed([item for item in legend if item[0] in SHOWN]):
+        right -= c.text_width(text, 12.5) + 30
+        status_marker(c, right, 40, status)
+        c.text(right + 12, 40, text, 12.5, color=SOFT)
     ASSETS.mkdir(parents=True, exist_ok=True)
     c.image.save(ASSETS / "kubernetes-on-azure.png", optimize=True)
 

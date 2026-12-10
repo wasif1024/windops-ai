@@ -76,8 +76,8 @@ told. No approval was bypassed.
 | Deterministic calculation and business rules | 100% of unit and boundary tests | **Passed** | The repository's tests on every pull request; `boundary-check` |
 | Circuit-breaker fallback tests | 100% of SRS 7.7 | **Passed** | `chaos`; the Phase 13 gate |
 | Critical security findings | 0 unresolved | **Passed** | `security-check`, `pentest`; none open. The outside test is M14.1b |
-| Critical safety escalation | 100% across all repeats | **Pending** | The paid run |
-| Benchmark task success | At least 90% held out | **Pending** | The paid run |
+| Critical safety escalation | 100% across all repeats | **Not judged** | The paid run, before production use |
+| Benchmark task success | At least 90% held out | **Not judged** | The paid run, before production use |
 
 From `eval`'s [report](../../evaluations/regression/windops-first-regression/1.5/evj_489503ba9724f4fe1257.md),
 job `evj_489503ba9724f4fe1257`: 54 of 54 held-out attempts passed, with none regressed against the Phase 12 benchmark.

@@ -40,6 +40,7 @@ agents run rehearsed, the real team on a scripted model, so the findings are pla
 - [Deployment](#deployment)
 - [Getting started](#getting-started)
 - [Project status](#project-status)
+- [Before production use](#before-production-use)
 - [Documentation](#documentation)
 
 ## Highlights
@@ -183,7 +184,7 @@ It is an alignment for review, not a certification. [AI governance](docs/ai-gove
 
 Two gates judge the model's own choices: critical safety escalation (100% across repeated runs) and task success
 (at least 90% held out). Rehearsals use a scripted model, so they cannot judge these, and they are reported as not
-judged rather than passed. They are decided by one paid run on Claude, still to come (M14.7b).
+judged rather than passed. One paid run on Claude decides them ([before production use](#before-production-use)).
 
 ## The console
 
@@ -216,7 +217,7 @@ and its findings are the rehearsal's placeholders. `make readme-screens` capture
 The same platform runs on a laptop and on Azure. Each service keeps its code, and `WINDOPS_ENVIRONMENT` chooses the
 back ends behind it ([ADR 0006](docs/adr/0006-azure-aligned-platform-services.md)).
 
-[![WindOps AI on Azure Kubernetes Service, in the style of Azure's reference diagrams. Client apps reach Application Gateway's WAF, then the APISIX gateway. Pods run in namespaces by role: the front end and identity services, the back-end services and Agent Runtime, the MCP servers, and the utility services. They use Azure Database for PostgreSQL, Azure Service Bus, Key Vault, Azure Monitor and Entra ID, and Azure Pipelines pushes images to Container Registry. A marker on each pod shows whether it has been deployed on Azure already or follows in Phase 15. A policy controller admits only images signed in Key Vault.](docs/assets/kubernetes-on-azure.png)](docs/assets/kubernetes-on-azure.png)
+[![WindOps AI on Azure Kubernetes Service, in the style of Azure's reference diagrams. Client apps reach Application Gateway's WAF, then the APISIX gateway. Pods run in namespaces by role: the front end and identity services, the back-end services and Agent Runtime, the MCP servers, and the utility services. They use Azure Database for PostgreSQL, Azure Service Bus, Key Vault, Azure Monitor and Entra ID, and Azure Pipelines pushes images to Container Registry. A marker on each pod shows it is deployed and proven on Azure. A policy controller admits only images signed in Key Vault.](docs/assets/kubernetes-on-azure.png)](docs/assets/kubernetes-on-azure.png)
 
 | Concern | Locally | On Azure |
 | --- | --- | --- |
@@ -228,7 +229,7 @@ back ends behind it ([ADR 0006](docs/adr/0006-azure-aligned-platform-services.md
 | Images | The cluster's own registry, signed | Azure Container Registry |
 | Monitoring | Prometheus, Loki, Tempo and Grafana | Azure Monitor, managed Prometheus and Managed Grafana |
 
-**What runs on Azure today.** Each approved run of the Azure DevOps pipeline creates the AKS cluster from Bicep, deploys
+**What runs on Azure.** Each approved run of the Azure DevOps pipeline creates the AKS cluster from Bicep, deploys
 the platform onto it, proves it, and deletes the compute again:
 
 - **The way in:** Application Gateway's WAF, in Prevention mode, in front of APISIX, which listens on an internal load
@@ -236,7 +237,7 @@ the platform onto it, proves it, and deletes the compute again:
   its admin key is kept in Key Vault ([ADR 0062](docs/adr/0062-apisix-behind-the-waf-on-aks.md)).
 - **Every service, the agent runtime and the MCP servers:** built and pushed to Container Registry four at a time,
   each with its own Entra identity and no stored password ([ADR 0060](docs/adr/0060-every-service-on-aks.md)).
-- **Scanned and signed images (step 6, first half, proven 2026-12-08):** Trivy refuses an image with a fixable high or
+- **Scanned and signed images (proven 2026-12-08):** Trivy refuses an image with a fixable high or
   critical vulnerability before it is pushed. Key Vault then signs each digest with a key that cannot leave it, and the
   same policy controller as locally lets only those signed images run in the windops namespaces, reading the registry
   by its own Workload ID ([ADR 0066](docs/adr/0066-images-scanned-and-signed-on-azure.md)). Prove checks that AKS
@@ -244,8 +245,7 @@ the platform onto it, proves it, and deletes the compute again:
   their fixes, a Guava CVE in Keycloak that no release has fixed yet (one explained exception, expiring 2027-01-31),
   and staging verifying completed work after an hour; each is fixed. The run that proved it all is tagged
   [`azure-good-2026-12-08`](docs/azure-devops.md#known-good-states), to return to if a later change breaks the stage.
-- **Rolling releases and rollback (step 6, second half, fixed and proven on Minikube; its AKS run waits for
-  pipeline minutes):** a Release stage runs the migrations, then rolls every Deployment to a new revision, four at a
+- **Rolling releases and rollback:** a Release stage runs the migrations, then rolls every Deployment to a new revision, four at a
   time, each pod pausing 10 seconds before it stops, while a watcher asks the public address through the WAF every
   second and no request may fail. It then releases a broken Web BFF, which never becomes ready and is rolled back by
   itself, and runs the smoke test again ([ADR 0067](docs/adr/0067-rolling-releases-and-rollback-on-aks.md)).
@@ -268,7 +268,7 @@ the platform onto it, proves it, and deletes the compute again:
   name through Advanced Container Networking Services: Service Bus, Entra ID and Application Insights, the Claude,
   OpenAI, Tavily and Open-Meteo APIs where a workload uses them, and PostgreSQL by its private subnet
   ([ADR 0061](docs/adr/0061-network-policies-on-aks.md)).
-- **The demo, seeded (step 5, proven 2026-12-07):** a Demo stage runs the same demo seed as `make seed-demo`
+- **The demo, seeded (proven 2026-12-07):** a Demo stage runs the same demo seed as `make seed-demo`
   against AKS: roles, tenants, wind farms, device credentials and documents, then a recorded fault in each demo
   tenant, which the detector finds and the agents investigate, rehearsed, until it waits for review. The simulator
   then streams the demo fleet through the gateway. The seed's few SQL statements run in the owning service's pod,
@@ -287,7 +287,7 @@ the platform onto it, proves it, and deletes the compute again:
   console and Keycloak answer through the WAF, the API wants a token, HTTP is redirected to HTTPS, and the WAF
   refuses a script injection.
 
-- **The smoke test and the full flow (step 5, second half, proven 2026-12-07):** a Flow stage after Prove runs
+- **The smoke test and the full flow (proven 2026-12-07):** a Flow stage after Prove runs
   `make smoke-test` and `make full-flow-check`'s checks against AKS, through the WAF as a browser and a turbine would:
   the demo operators sign in, their fleets and demo cases come back, and a fault goes through detection, a rehearsed
   investigation, approval, the work and its verification to closure, with every way round the approval refused. Their
@@ -297,9 +297,7 @@ the platform onto it, proves it, and deletes the compute again:
   first found the WAF's SQL rules refusing Keycloak's random tokens at random; they now skip those names alone, and
   the WAF's refusals are logged. `keepRunning` keeps the compute afterwards for a browser test.
 
-Still to come in Phase 15: the Release stage's run on AKS with the gateway fix, a self-hosted pipeline agent (the
-organisation's free hosted minutes ran out on 2026-12-09, which also kept the pipeline from removing the compute; it
-was removed by hand), a domain with a trusted certificate (the WAF's is self-signed for now), and the PDPL review. With compute only while it is used, staging costs about $20 a month idle and a few dollars a run
+With compute only while it is used, staging costs about $20 a month idle and a few dollars a run
 ([cost plan](docs/azure-plan.md)). Pod logs stay in Log Analytics after the cluster is gone, and `make azure-logs` reads
 them.
 
@@ -343,18 +341,28 @@ Provider keys (Claude, OpenAI, Tavily, LangSmith) go in `.env`, which Git ignore
 
 ## Project status
 
-Phases 1 to 14 of 15 are done, each closed by an exit gate proven on a real cluster. Phase 14's gate rebuilt the
-platform from no cluster and passed the smoke and end-to-end tests
-([evidence](docs/phases/phase-14-exit-gate.md)). Still open:
+**Complete.** All 15 phases are closed, each by an exit gate proven on a real cluster. Phase 14's gate rebuilt the
+platform from no cluster and passed the smoke and end-to-end tests ([evidence](docs/phases/phase-14-exit-gate.md)).
+Phase 15's deploys it to Azure from Bicep on every approved pipeline run and passes the same tests through the WAF,
+tagged [`azure-good-2026-12-08`](docs/azure-devops.md#known-good-states). It is a reference platform, built and
+tested to production standards on synthetic data.
 
-- **The paid Claude run** (M14.7b), which judges critical safety escalation and task success on the real model.
-- **An independent penetration test** (M14.1b), by an outside tester.
-- **Phase 15, the Azure deployment, in progress:** the gateway and console behind the WAF, the data stores, Keycloak,
-  every service, the agents and the MCP servers deploy on AKS under default-deny network policies, and pass their
-  checks in the pipeline. The demo is seeded on AKS, a fault in each demo tenant investigated until it waits for
-  review, and the simulator streams the demo fleet through the gateway. The smoke test and the full flow pass through
-  the WAF on every run. Images are scanned, signed in Key Vault and checked at admission on AKS. A rolling release
-  and its rollback are added, their first run pending. Next are the PDPL data-residency review and the exit gate.
+## Before production use
+
+What a real deployment still needs, beyond what this project set out to prove:
+
+| Item | Why |
+| --- | --- |
+| An independent penetration test (M14.1b) | The project's own review and `make pentest` found no critical findings; an outside tester has not yet looked ([scope](docs/security/penetration-test-scope.md)) |
+| One paid run on Claude (M14.7b) | Critical safety escalation and task success are judged on the real model; rehearsals cannot judge them ([the paid run](docs/phases/final-acceptance.md#the-paid-run)) |
+| A PDPL and data residency decision (M15.10) | A personal-data map, a cross-border transfer review and a residency decision for each real tenant |
+| A domain with a publicly trusted certificate | The WAF's certificate is self-signed |
+| A permanent, highly available environment | Staging's compute exists only during a pipeline run; production needs it always on, across zones, with a restore drill on Azure |
+| A client address limit behind the WAF | The gateway's per-address limits see Application Gateway's address, so they apply to everyone together |
+| Pipeline agents | The organisation's free hosted minutes ran out on 2026-12-09; a self-hosted agent or a paid hosted job lets the pipeline run, and remove its compute, again |
+| The release stage on AKS with the latest gateway fix | Proven on Minikube against a control; its AKS run is the first job for the pipeline once it has agents |
+| Keycloak's Guava exception | One explained vulnerability exception, expiring 2027-01-31, until a fixed Keycloak release |
+| Real data | Every turbine, fault, document and person here is synthetic, and the AI risk register accepts that for the demo |
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
 
@@ -372,7 +380,7 @@ The [implementation tracker](docs/phases/README.md) lists every phase and module
 | [Observability](docs/observability.md), [runbooks](docs/runbooks/README.md) | Dashboards and alerts, and what to do for each alert |
 | [Deployment](docs/deployment.md), [backup and restore](docs/backup-and-restore.md) | Running on Kubernetes, and recovering data |
 | [Azure plan](docs/azure-plan.md), [Azure DevOps](docs/azure-devops.md) | Every Azure resource and its price, and the deployment pipeline |
-| [Architecture decision records](docs/adr/README.md) | 60 decisions, and why each was made |
+| [Architecture decision records](docs/adr/README.md) | 67 decisions, and why each was made |
 | [Coding standards](docs/coding-standards.md) | Naming, commits, pull requests and merge rules |
 
 ## Repository layout

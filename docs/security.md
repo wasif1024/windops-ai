@@ -55,8 +55,8 @@ flowchart LR
 ## Secrets and settings
 
 - **Generated secrets** (database and data store logins, the gateway's admin key, the internal signing key) are made
-  by `make secrets`, kept in files that git ignores, and given to pods as Kubernetes Secrets. In Azure they move to
-  Key Vault (Phase 15).
+  by `make secrets`, kept in files that git ignores, and given to pods as Kubernetes Secrets. On Azure they are in
+  Key Vault, read through Entra Workload ID ([ADR 0058](adr/0058-data-stores-in-the-cluster-on-aks.md)).
 - **Settings** are not secrets. `.env` holds them, and `make config` refuses a setting whose name ends in `_KEY`,
   `_SECRET`, `_PASSWORD` or `_TOKEN`. Security rules such as TLS verification and the CSP are not settings, so no value
   can turn them off. See [Configuration](configuration.md).
@@ -143,4 +143,5 @@ Each has `category: security`. Routing by severity and owner arrives in M13.7.
 - **Custom domains are not proven yet**, and tenants are not served at them. Only those with `branding.manage` see a
   domain's proof token.
 - **Behind a cloud load balancer**, the gateway must take the client's address from the forwarded header, or the
-  per-address limits count the load balancer (Phase 15).
+  per-address limits count the load balancer. On Azure this is listed under
+  [before production use](../README.md#before-production-use).
