@@ -252,7 +252,8 @@ the platform onto it, proves it, and deletes the compute again:
   but 4 of 424 requests failed: the gateway kept a replaced pod's address past the pod's pause. It now looks addresses
   up again every 2 seconds, and pods pause 10 seconds before stopping. The second run, from a workstation on
   2026-12-09 because the pipeline's free minutes had run out, had 1 failure in 252: the cluster's own DNS cache still
-  held the old address. The deploy scripts now find the workstation's address through any of three services.
+  held the old address. The gateway now reaches each service through an ordinary Service with one stable address,
+  and the deploy scripts find the workstation's address through any of three services.
 - **Databases with no passwords:** a Job gives each service its own database and Entra login on Azure Database for
   PostgreSQL, then each service's migrations run signed in as that service. Keycloak signs in the same way, through
   the Azure identity plugin built into its image ([ADR 0059](docs/adr/0059-keycloak-signs-in-to-postgresql-by-entra.md)).

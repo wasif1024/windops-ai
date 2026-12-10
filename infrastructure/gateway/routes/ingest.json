@@ -30,7 +30,7 @@
       "read": 15
     },
     "nodes": {
-      "windops-telemetry.windops-application.svc.cluster.local:8443": 1
+      "windops-telemetry-ingest.windops-application.svc.cluster.local:8443": 1
     },
     "checks": {
       "active": {

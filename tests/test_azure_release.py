@@ -177,9 +177,43 @@ def test_the_watcher_runs_as_a_thread_and_keeps_each_failure(
 
 def test_the_gateway_looks_up_pod_addresses_again_well_within_the_drain() -> None:
     """The first run: APISIX kept a replaced Web BFF pod's address for its DNS record's TTL, past
-    the pod's pause, and four calls failed. A headless Service's name gives pod addresses."""
+    the pod's pause, and four calls failed."""
     config = yaml.safe_load((ROOT / "services/api-gateway/deploy/configmap.yaml").read_text())
     apisix = yaml.safe_load(config["data"]["config.yaml"])["apisix"]
     assert apisix["dns_resolver_valid"] * 3 < azure_platform.DRAIN_SECONDS
-    service = yaml.safe_load((ROOT / "services/web-bff-service/deploy/service.yaml").read_text())
-    assert service["spec"]["clusterIP"] == "None"  # why the gateway sees pods, not one address
+
+
+def services_by_name() -> dict[tuple[str, str], dict[str, Any]]:
+    found = {}
+    for kustomization in ROOT.glob("services/*/deploy/kustomization.yaml"):
+        namespace = yaml.safe_load(kustomization.read_text())["namespace"]
+        for path in kustomization.parent.glob("*.yaml"):
+            for document in yaml.safe_load_all(path.read_text()):
+                if document and document.get("kind") == "Service":
+                    found[document["metadata"]["name"], namespace] = document
+    return found
+
+
+def test_every_gateway_route_reaches_a_service_through_one_stable_address() -> None:
+    """The second run: even with APISIX's own lookups every 2 seconds, the cluster's DNS cache
+    gave a stopped Web BFF pod's address 8 seconds after it stopped. An ordinary Service has one
+    address, and a stopping pod leaves it at once. The headless ones stay for gRPC callers."""
+    from scripts.setup.gateway_routes import load_routes
+
+    services = services_by_name()
+    checked = 0
+    for route in load_routes().values():
+        for node in route["upstream"]["nodes"]:
+            name, namespace, *_ = node.split(":")[0].split(".")
+            service = services.get((name, namespace))
+            if service is None:  # Keycloak, the console and others not under services/
+                continue
+            checked += 1
+            assert "clusterIP" not in service["spec"], node
+            selector = service["spec"]["selector"]["app.kubernetes.io/name"]
+            if route["upstream"].get("scheme") == "https":  # the gateway checks the name
+                folder = f"services/{selector.removeprefix('windops-')}-service/deploy"
+                certificate = yaml.safe_load((ROOT / folder / "certificate.yaml").read_text())
+                assert node.split(":")[0] in certificate["spec"]["dnsNames"], node
+            assert services[selector, namespace]["spec"]["clusterIP"] == "None"  # gRPC's own
+    assert checked >= 4  # Web BFF twice, the devices' ingest and the sample caller

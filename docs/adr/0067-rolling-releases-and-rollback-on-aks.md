@@ -76,3 +76,22 @@ console, behind an ordinary Service with one stable address, never did.
 
 So APISIX's `dns_resolver_valid` is now 2 seconds, and the pause before a pod stops is 10 seconds. A test keeps the
 first well under the second.
+
+## The second run, 2026-12-09
+
+The pipeline's free minutes had run out after Demo, so prove, migrate and the release check ran from a workstation
+against the same cluster. All 32 Deployments rolled again in 3 minutes, and 1 of the watcher's 252 requests failed: a
+`504` for the operator's fleet.
+
+APISIX did look the name up every 2 seconds, and it still called the old Web BFF pod's address 8 seconds after that pod
+had stopped, and about 18 seconds after it had left the endpoints. The answer came from the cluster's DNS server,
+CoreDNS, which caches each answer for up to 30 seconds on AKS. No pause short of that is safe while the gateway reaches
+pods through DNS.
+
+So **the gateway now reaches each service through an ordinary Service**: `windops-web-bff-api`,
+`windops-telemetry-ingest` and `windops-sample-caller-api`, each with one stable address. A pod that starts stopping
+leaves such a Service's endpoints at once, and kube-proxy sends new connections only to ready pods, with no DNS in the
+way. That is why the console, behind an ordinary Service, never failed in either run. The services' certificates name
+the new Services, as the gateway checks them. The headless Services stay for the gRPC callers, which spread their
+calls across replicas (K8S-004) and reconnect through gRPC's own name resolution. A test keeps every gateway route on
+a Service that is not headless.

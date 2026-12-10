@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: windops-telemetry-ingest
+  labels:
+    app.kubernetes.io/name: windops-telemetry
+    app.kubernetes.io/part-of: windops
+spec:
+  # The gateway's way in: one stable address, not headless. A pod that is stopping leaves it at
+  # once, with no DNS cache in the way, so a release drops no device samples (ADR 0067). gRPC
+  # callers keep the headless windops-telemetry, to spread their calls across replicas (K8S-004).
+  selector:
+    app.kubernetes.io/name: windops-telemetry
+  ports:
+    # The device route, over TLS. The gateway checks its certificate.
+    - name: https
+      port: 8443
+      targetPort: https

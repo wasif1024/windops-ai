@@ -4,7 +4,7 @@
   "upstream": {
     "type": "roundrobin",
     "timeout": {"connect": 2, "send": 10, "read": 10},
-    "nodes": {"windops-sample-caller.windops-application.svc.cluster.local:8080": 1},
+    "nodes": {"windops-sample-caller-api.windops-application.svc.cluster.local:8080": 1},
     "checks": {
       "active": {
         "type": "http",

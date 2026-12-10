@@ -71,7 +71,7 @@
       "read": 15
     },
     "nodes": {
-      "windops-web-bff.windops-system.svc.cluster.local:8443": 1
+      "windops-web-bff-api.windops-system.svc.cluster.local:8443": 1
     },
     "checks": {
       "active": {
