@@ -1,5 +1,6 @@
 """The services' deployment onto AKS, checked without Azure (scripts/setup/azure_platform.py)."""
 
+import io
 import json
 import re
 import subprocess
@@ -553,3 +554,35 @@ def test_a_failed_demo_seed_stops_the_stage(monkeypatch: pytest.MonkeyPatch) -> 
         azure_platform.seed_demo(
             {"gatewayFqdn": "windops.example", "keyVaultName": "kv"}, "context"
         )
+
+
+def test_the_public_address_comes_from_the_next_service_when_one_is_blocked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    class Answer(io.BytesIO):
+        def __enter__(self) -> "Answer":
+            return self
+
+    def urlopen(url: str, **_: Any) -> Answer:
+        asked.append(url)
+        if url == azure_deploy.IP_SERVICES[0]:
+            raise ConnectionResetError(54, "Connection reset by peer")
+        if url == azure_deploy.IP_SERVICES[1]:
+            return Answer(b"<html>not an address</html>")
+        return Answer(b"203.0.113.7\n")
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    assert azure_deploy.public_ip() == "203.0.113.7"
+    assert asked == list(azure_deploy.IP_SERVICES)
+
+
+def test_no_public_address_names_every_service_that_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def urlopen(url: str, **_: Any) -> None:
+        raise ConnectionResetError(54, "Connection reset by peer")
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    with pytest.raises(azure_deploy.AzureError) as failure:
+        azure_deploy.public_ip()
+    assert all(service in str(failure.value) for service in azure_deploy.IP_SERVICES)
