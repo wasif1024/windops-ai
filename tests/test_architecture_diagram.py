@@ -111,7 +111,7 @@ def test_the_azure_diagram_draws_the_pipeline_stages_in_order() -> None:
 
     pipeline = (ROOT / "infrastructure" / "azure" / "pipelines" / "azure-pipelines.yml").read_text()
     stages = [name for name, _, _ in PIPELINE_STAGES if name != "Approval"]
-    # "Remove compute" is the stage RemoveCompute.
+    # "Remove" is the stage RemoveCompute, found by its prefix.
     ids = ["".join(word[0].upper() + word[1:] for word in name.split()) for name in stages]
     found = [pipeline.index(f"- stage: {stage}") for stage in ids]
     assert found == sorted(found)

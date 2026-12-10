@@ -242,7 +242,7 @@ HOP_CONTROLS = (
             Control("Sign-in through Keycloak (OIDC), with MFA for administrators"),
             Control("Token checks, CORS allowlists and SRS rate limits on every route"),
             Control("Each device has its own credential, for one tenant and turbine"),
-            Control("On Azure, a WAF in Prevention mode in front of the gateway", "M15.7"),
+            Control("On Azure, a WAF in Prevention mode in front of the gateway"),
         ),
     ),
     (
@@ -808,14 +808,15 @@ def build_platform_architecture() -> None:
 
 # The pipeline's stages, from infrastructure/azure/pipelines/azure-pipelines.yml.
 PIPELINE_STAGES = (
-    ("Validate", "tests and what-if, free", "service"),
+    ("Validate", "tests, what-if, free", "service"),
     ("Approval", "you agree to the cost", "human"),
     ("Deploy", "make azure-up", "service"),
     ("Platform", "make azure-platform", "service"),
     ("Demo", "make azure-demo", "service"),
     ("Prove", "make azure-prove", "rule"),
     ("Flow", "smoke + full flow, WAF", "rule"),
-    ("Remove compute", "always, on failure too", "service"),
+    ("Release", "roll, roll back", "rule"),
+    ("Remove", "compute, always", "service"),
 )
 # Each namespace's workloads on AKS: (name, deployment, in the pipeline's deploy now). Made from
 # scripts/setup/azure_platform.py's WORKLOADS and the steps before them, so it cannot drift.
@@ -921,7 +922,7 @@ def draw_delivery(c: Canvas, top: float) -> float:
     c.node(56, top + 34, 236, top + 84, "GitHub", "pull requests checked by Actions",
            "external", 13, 11)  # fmt: skip
     edge_label(c, 266, top + 49, "merge")
-    x, width, gap = 300, 116, 12
+    x, width, gap = 300, 106, 10
     c.arrow([(238, top + 59), (x - 2, top + 59)])
     for index, (name, note, kind) in enumerate(PIPELINE_STAGES):
         x0 = x + index * (width + gap)
@@ -1066,8 +1067,11 @@ def build_azure_architecture() -> None:
     )  # fmt: skip
     draw_control_marker(c, 1206, 74, planned=False)
     c.text(1216, 74, "deployed by the pipeline", 12.5, color=MUTED)
-    draw_control_marker(c, 1386, 74, planned=True)
-    c.text(1396, 74, "full deployment (Phase 15)", 12.5, color=MUTED)
+    from scripts.setup.azure_platform import LATER
+
+    if LATER:  # Only while some workload is still to come on Azure.
+        draw_control_marker(c, 1386, 74, planned=True)
+        c.text(1396, 74, "not yet on Azure", 12.5, color=MUTED)
     y = draw_delivery(c, 104) + 16
     groups_top = y + 34
     namespaces_height = sum(namespace_height(w) + 8 for _, w in AKS_NAMESPACES)

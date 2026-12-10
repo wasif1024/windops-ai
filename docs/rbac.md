@@ -117,9 +117,6 @@ kubectl exec deployment/windops-authorization --namespace=windops-system -- \
 
 It is safe to repeat, and recorded in the audit trail as by `bootstrap`.
 
-## Still to come
-
-
 ## Separation of duties for approvals
 
 From M10.2 ([ADR 0033](adr/0033-separation-of-duties-at-decision-time.md)):
