@@ -25,6 +25,8 @@ checks, CORS and a per-address limit.
 
 Every route must have the `opentelemetry` plugin, and every upstream must have `checks.active` and
 `timeout`. `make check` fails without them.
+Point a node at an ordinary Service, such as `windops-web-bff-api`, never a headless one: the cluster's DNS cache
+would give the gateway a pod that has already stopped during a release (ADR 0067).
 Without timeouts, APISIX waits up to 60 seconds for a backend that is down.
 
 `ingest.json` is the device route (API-004). It has no user sign-in and no CORS, as devices are not browsers: the

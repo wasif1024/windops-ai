@@ -14,6 +14,11 @@ spec:
     - windops-web-bff.windops-system
     - windops-web-bff.windops-system.svc
     - windops-web-bff.windops-system.svc.cluster.local
+    # The gateway calls the ordinary Service by this name (ADR 0067).
+    - windops-web-bff-api
+    - windops-web-bff-api.windops-system
+    - windops-web-bff-api.windops-system.svc
+    - windops-web-bff-api.windops-system.svc.cluster.local
   duration: 720h
   renewBefore: 168h
   privateKey:

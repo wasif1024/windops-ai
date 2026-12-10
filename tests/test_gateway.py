@@ -307,7 +307,7 @@ def test_the_device_route_skips_user_sign_in_and_checks_the_services_certificate
     upstream = route["upstream"]
     assert (upstream["scheme"], upstream["tls"]["verify"]) == ("https", True)
     assert list(upstream["nodes"]) == [
-        "windops-telemetry.windops-application.svc.cluster.local:8443"
+        "windops-telemetry-ingest.windops-application.svc.cluster.local:8443"
     ]
     assert upstream["checks"]["active"]["https_verify_certificate"] is True
 

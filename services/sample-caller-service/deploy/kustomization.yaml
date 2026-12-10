@@ -6,4 +6,5 @@ resources:
   - deployment.yaml
   - certificate.yaml
   - service.yaml
+  - service-api.yaml
   - pdb.yaml

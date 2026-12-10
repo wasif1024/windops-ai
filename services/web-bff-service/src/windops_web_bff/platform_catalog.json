@@ -60,7 +60,7 @@
       },
       "traced": true,
       "upstream": [
-        "windops-telemetry"
+        "windops-telemetry-ingest"
       ],
       "upstream_tls": true,
       "uris": [
@@ -138,7 +138,7 @@
       },
       "traced": true,
       "upstream": [
-        "windops-sample-caller"
+        "windops-sample-caller-api"
       ],
       "upstream_tls": false,
       "uris": [
@@ -172,7 +172,7 @@
       },
       "traced": true,
       "upstream": [
-        "windops-web-bff"
+        "windops-web-bff-api"
       ],
       "upstream_tls": true,
       "uris": [
@@ -206,7 +206,7 @@
       },
       "traced": true,
       "upstream": [
-        "windops-web-bff"
+        "windops-web-bff-api"
       ],
       "upstream_tls": true,
       "uris": [
