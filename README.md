@@ -1,47 +1,61 @@
+<div align="center">
+
 # WindOps AI
 
-**Agentic AI that investigates wind turbine faults and prepares the maintenance, with people in charge of every
+**Agentic AI that investigates wind turbine faults and prepares the maintenance,<br>with people in charge of every
 decision.**
 
 [![CI](https://github.com/wasif1024/windops-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/wasif1024/windops-ai/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/wasif1024/windops-ai/actions/workflows/codeql.yml/badge.svg)](https://github.com/wasif1024/windops-ai/actions/workflows/codeql.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-61DAFB?logo=react&logoColor=black)
 ![Kubernetes](https://img.shields.io/badge/kubernetes-Minikube%20%7C%20AKS-326CE5?logo=kubernetes&logoColor=white)
 ![Claude](https://img.shields.io/badge/agents-Claude%20%2B%20LangGraph-D97757)
 
+[Demo](#demo) · [Features](#what-it-does) · [Architecture](#architecture) · [Getting started](#getting-started) ·
+[Documentation](#documentation) · [Contributing](#contributing)
+
+</div>
+
 When a turbine starts to fail, a control room has to work out what is wrong, how urgent it is, what it will cost,
-whether it is safe to climb, which parts are in stock, and who may approve the work. WindOps AI does that groundwork.
-Deterministic rules detect the fault and freeze the evidence. A team of AI agents investigates it and drafts a work
-order, citing every fact. Then policy rules and an authorized person decide. Each operator's data stays in its own
-tenant.
+whether it is safe to climb, which parts are in stock, and who may approve the work. **WindOps AI does that
+groundwork.** Deterministic rules detect the fault and freeze the evidence. A team of AI agents investigates it and
+drafts a work order, citing every fact. Then policy rules and an authorized person decide. Each operator's data stays
+in its own tenant.
 
-It is advisory only: it never sends a command to a turbine. It is a reference platform built to production
-standards, and runs on synthetic data from a seeded, physics-based turbine simulator.
+> [!NOTE]
+> WindOps AI is **advisory only**: it never sends a command to a turbine. It is an open-source reference platform,
+> built and tested to production standards, and it runs on synthetic data from a seeded, physics-based turbine
+> simulator. See [before production use](#before-production-use) for what a real deployment still needs.
 
-**The demo (83 seconds, it plays below; the [MP4](docs/assets/demo-video.mp4) downloads in full quality):** one gearbox fault, from the live fleet and its alarm, through the agent team's
-investigation and the frozen evidence, to the agent's draft work order, a manager's queue and the audit trail.
-Recorded in a real browser against the running platform by `make readme-video`. The data is synthetic, and the
-agents run rehearsed, the real team on a scripted model, so the findings are placeholders.
+## Demo
+
+<div align="center">
 
 [![The demo, playing: the live fleet, a turbine's readings and its alarm, an engineer starting an investigation and the agent team's live progress, the cited findings and the frozen evidence, the planner agent's draft work order and its policy check, a manager's approval queue, and the auditor's hash-chained trail.](docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)
 
+<sub>One gearbox fault in 83 seconds: the live fleet and its alarm, the agent team's investigation and the frozen
+evidence, the agent's draft work order, a manager's queue and the audit trail. Recorded in a real browser against
+the running platform by <code>make readme-video</code>. The data is synthetic, and the agents run rehearsed (the real
+team on a scripted model), so the findings are placeholders. <a href="docs/assets/demo-video.mp4">Download the MP4</a>
+in full quality.</sub>
+
+<br><br>
+
 [![The WindOps AI operations console, each screen captured from the running platform as the role that uses it: a turbine's live charts, the alarm console, an investigation's agent team at work, its cited findings, the frozen evidence, an agent's draft work order, a manager's approval and the audit explorer, with the fleet, the planner, the knowledge library, administration, and the findings on a phone.](docs/assets/console-tour.png)](docs/assets/console-tour.png)
+
+<sub>The operations console, each screen captured from the running platform as the role that uses it.</sub>
+
+</div>
 
 ## Contents
 
-- [Highlights](#highlights)
-- [What it does](#what-it-does)
-- [How an investigation works](#how-an-investigation-works)
-- [Architecture](#architecture)
-- [Trust and safety](#trust-and-safety)
-- [Quality and evaluation](#quality-and-evaluation)
-- [The console](#the-console)
-- [Deployment](#deployment)
-- [Getting started](#getting-started)
-- [Project status](#project-status)
-- [Before production use](#before-production-use)
-- [Documentation](#documentation)
+- [Highlights](#highlights) · [What it does](#what-it-does) · [How an investigation works](#how-an-investigation-works)
+- [Architecture](#architecture) · [Trust and safety](#trust-and-safety) · [Quality and evaluation](#quality-and-evaluation)
+- [The console](#the-console) · [Deployment](#deployment) · [Getting started](#getting-started)
+- [Project status](#project-status) · [Before production use](#before-production-use) · [Documentation](#documentation)
+- [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 ## Highlights
 
@@ -81,7 +95,11 @@ agents run rehearsed, the real team on a scripted model, so the findings are pla
 
 ## How an investigation works
 
+<div align="center">
+
 ![An investigation from detection to decision: a deterministic rule detects a gearbox fault and opens a case with an immutable evidence snapshot; the Supervisor delegates to five specialist agents, which reach services through MCP tools; the result is validated and checked by the Policy Service; a draft work order waits for review; an authorized person decides; and the decision is audited.](docs/assets/agent-orchestration.gif)
+
+</div>
 
 1. A **versioned rule** detects the fault, and the Investigation Service opens a case with **frozen, hashed evidence**.
 2. The **Supervisor** plans the investigation and hands work to the **specialist agents**. Each can use only its own
@@ -93,11 +111,15 @@ agents run rehearsed, the real team on a scripted model, so the findings are pla
 6. An **engineer** reviews the findings, a **planner** submits the work, and an **eligible manager** approves or rejects it.
 7. The work is done, **verified by the fault rules**, and the case is closed. Every step is audited and traced.
 
-The animation is an illustration; every step in it runs on the platform today.
+<p align="center"><sub>The animation is an illustration; every step in it runs on the platform today.</sub></p>
 
 ## Architecture
 
+<div align="center">
+
 [![The WindOps AI platform architecture. Users and the telemetry simulator come in through the APISIX gateway to Web BFF, which calls the identity services and the domain services over gRPC. In the windops-application namespace, the Agent Runtime's Supervisor and five specialist agents reach services only through the MCP servers. The domain services are grouped as operations, knowledge and research, deterministic checks, maintenance, record and notify, and agent support. Events flow through NATS JetStream locally or Azure Service Bus on Azure. PostgreSQL, Redis and Qdrant hold the data, and Claude, OpenAI, Tavily, Open-Meteo and LangSmith are reached through breakers. A side panel lists the security controls on each hop, the failure behavior of each dependency, the agent guardrails, and where it runs.](docs/assets/platform-architecture.png)](docs/assets/platform-architecture.png)
+
+</div>
 
 Every request enters through the **APISIX gateway**, the only way into the cluster. The **Web BFF** serves the React
 console and calls the services over **gRPC**, with mutual TLS, a signed identity and a deadline on every call. Each
@@ -167,7 +189,11 @@ SDAIA's AI ethics principles and the PDPL. An [AI governance pack](docs/governan
 risk register, impact assessments, a system card for each AI capability, a Statement of Applicability for the 38
 ISO/IEC 42001 Annex A controls, an AI incident runbook and an audit cycle.
 
+<div align="center">
+
 [![The AI governance crosswalk: ten themes, from governance and accountability to fairness, each with what ISO/IEC 42001, the NIST AI RMF, the NCA's AI Cybersecurity Guidelines and SDAIA call it, and the WindOps AI controls that answer it. Green marks a control in place; amber marks one still planned, such as the PDPL data map, the independent penetration test, and critical safety escalation judged on Claude.](docs/assets/ai-governance.png)](docs/assets/ai-governance.png)
+
+</div>
 
 It is an alignment for review, not a certification. [AI governance](docs/ai-governance.md) explains each row.
 
@@ -217,7 +243,11 @@ and its findings are the rehearsal's placeholders. `make readme-screens` capture
 The same platform runs on a laptop and on Azure. Each service keeps its code, and `WINDOPS_ENVIRONMENT` chooses the
 back ends behind it ([ADR 0006](docs/adr/0006-azure-aligned-platform-services.md)).
 
+<div align="center">
+
 [![WindOps AI on Azure Kubernetes Service, in the style of Azure's reference diagrams. Client apps reach Application Gateway's WAF, then the APISIX gateway. Pods run in namespaces by role: the front end and identity services, the back-end services and Agent Runtime, the MCP servers, and the utility services. They use Azure Database for PostgreSQL, Azure Service Bus, Key Vault, Azure Monitor and Entra ID, and Azure Pipelines pushes images to Container Registry. A marker on each pod shows it is deployed and proven on Azure. A policy controller admits only images signed in Key Vault.](docs/assets/kubernetes-on-azure.png)](docs/assets/kubernetes-on-azure.png)
+
+</div>
 
 | Concern | Locally | On Azure |
 | --- | --- | --- |
@@ -401,7 +431,7 @@ The [implementation tracker](docs/phases/README.md) lists every phase and module
 
 ## The industry it serves
 
-<table>
+<table align="center">
   <tr>
     <td width="33%"><img src="docs/assets/industry/offshore-wind-farm.jpg" alt="An offshore wind farm, with rows of white turbines standing in calm blue water."></td>
     <td width="33%"><img src="docs/assets/industry/turbine-technician.jpg" alt="A technician in a helmet and safety harness inspecting equipment inside an open turbine nacelle, high above a forested valley."></td>
@@ -417,3 +447,21 @@ The [implementation tracker](docs/phases/README.md) lists every phase and module
 <sub>Illustrative images of the industry. None shows WindOps AI or its output. The control room image is a concept
 illustration: its figures, safety certification label and screens are not claims about this project,
 which holds no certifications. All turbines, faults, documents and people in WindOps AI are synthetic.</sub>
+
+## Contributing
+
+Contributions are welcome: bug reports, documentation fixes, new fault rules, evaluation scenarios and features.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, test and open a pull request, and the
+[coding standards](docs/coding-standards.md) for naming, commits and review. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Please do not report vulnerabilities in public issues. [SECURITY.md](SECURITY.md) explains how to report one
+privately, and what happens next.
+
+## License
+
+WindOps AI is open source under the [Apache License 2.0](LICENSE). Copyright 2026 wasif1024. See [NOTICE](NOTICE)
+for attributions. Claude, Azure, Kubernetes and the other names here are trademarks of their owners, used only to
+name the technologies the platform uses; no endorsement is implied.
