@@ -1,5 +1,6 @@
 """The demo video's edit: its chapters fit the recording, and the edit joins every part in order."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,7 +20,8 @@ def test_the_chapters_are_in_order_within_the_recording() -> None:
         "Maintenance manager",
         "Auditor",
     ]
-    if demo_edit.RECORDING.is_file():
+    # CI has no ffmpeg, and the scaffold check runs without the assets.
+    if demo_edit.RECORDING.is_file() and shutil.which("ffprobe"):
         probe = subprocess.run(
             [
                 "ffprobe",

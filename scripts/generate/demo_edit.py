@@ -4,7 +4,7 @@
     make readme-demo
 
 The recording, docs/assets/demo/recording.mp4, is what `make readme-video` captured from the
-running platform. docs/assets/demo/chapters.json says where in it each part of the story starts
+running platform. scripts/generate/demo_chapters.json says where in it each part of the story starts
 and ends, and who acts in it. This replaces the recording's own title and end cards with new ones,
 opens each chapter with a short card naming its step and role, and shows the step, the role and a
 five-part progress bar over the console throughout. Nothing in the console footage is changed.
@@ -29,7 +29,7 @@ from scripts.generate.readme_art import Page, render
 ROOT = Path(__file__).resolve().parents[2]
 DEMO = ROOT / "docs" / "assets" / "demo"
 RECORDING = DEMO / "recording.mp4"
-CHAPTERS = DEMO / "chapters.json"
+CHAPTERS = Path(__file__).with_name("demo_chapters.json")
 VIDEO = ROOT / "docs" / "assets" / "demo-video.mp4"
 ANIMATION = ROOT / "docs" / "assets" / "demo-video.gif"
 WIDTH, HEIGHT, FPS = 1280, 720, 25

@@ -10,7 +10,7 @@ stretches to keep, and this cuts them out and joins them with ffmpeg, so the sig
 for the agents are left out. The investigation is rehearsed, so nothing reaches Claude.
 
 It writes the recording, docs/assets/demo/recording.mp4. `make readme-demo` (demo_edit.py) then
-edits it into the video the README shows, with its chapters as docs/assets/demo/chapters.json
+edits it into the video the README shows, with its chapters as scripts/generate/demo_chapters.json
 times them: after a new recording, check those times against it first. Run `make services` and
 the seeds first, with the cluster running, and have ffmpeg installed.
 """
@@ -97,8 +97,8 @@ def main() -> int:
         cuts = json.loads((recorded / "cuts.json").read_text())
         cut(cuts, VIDEO)
     print(
-        f"Recorded {VIDEO.relative_to(REPOSITORY)}. Check docs/assets/demo/chapters.json against "
-        "it, then run make readme-demo."
+        f"Recorded {VIDEO.relative_to(REPOSITORY)}. Check scripts/generate/demo_chapters.json "
+        "against it, then run make readme-demo."
     )
     return 0
 
