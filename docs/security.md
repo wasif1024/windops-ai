@@ -62,7 +62,10 @@ flowchart LR
   can turn them off. See [Configuration](configuration.md).
 - **Provider keys** live only in `.env`, which images never receive.
 - **CI** runs CodeQL, a secret scan (gitleaks), a dependency audit and an image scan on every pull request. Findings are
-  fixed, never dismissed.
+  fixed, never dismissed. The one allowance: an advisory with no fixed release yet may be listed, with its reason and a
+  review date, in `audit-exceptions.json` (Python, `scripts/checks/audit.py`) or `frontend/audit-exceptions.json`.
+  The audit fails once a fix is published, on the review date, or when an entry no longer matches. Today that is
+  orjson's four advisories of December 2026, which arrives through LangSmith and has no fixed release.
 
 ## Supply chain
 

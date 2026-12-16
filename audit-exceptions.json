@@ -1,0 +1,26 @@
+{
+  "PYSEC-2026-4403": {
+    "package": "orjson",
+    "vulnerable_through": "3.13.0",
+    "review_by": "2027-01-31",
+    "reason": "No orjson release has the fix (3.13.0, the newest, is affected). orjson comes only through langsmith and langgraph-sdk; nothing of ours imports it. In the Agent Runtime, loads() reads LangSmith's own API answers over TLS, not user input. Take the fixed orjson as soon as it is published."
+  },
+  "PYSEC-2026-4404": {
+    "package": "orjson",
+    "vulnerable_through": "3.13.0",
+    "review_by": "2027-01-31",
+    "reason": "No orjson release has the fix (3.13.0, the newest, is affected). orjson comes only through langsmith and langgraph-sdk; nothing of ours imports it. dumps() serializes traces, which run only when tracing is switched on for a run (ADR 0023), after redaction; the worst case is a crashed worker, whose run another replica resumes from its checkpoint (ADR 0016, 0018). Take the fixed orjson as soon as it is published."
+  },
+  "PYSEC-2026-4405": {
+    "package": "orjson",
+    "vulnerable_through": "3.13.0",
+    "review_by": "2027-01-31",
+    "reason": "No orjson release has the fix (3.13.0, the newest, is affected). orjson comes only through langsmith and langgraph-sdk; nothing of ours imports it. In the Agent Runtime, loads() reads LangSmith's own API answers over TLS, not user input. Take the fixed orjson as soon as it is published."
+  },
+  "PYSEC-2026-4406": {
+    "package": "orjson",
+    "vulnerable_through": "3.13.0",
+    "review_by": "2027-01-31",
+    "reason": "No orjson release has the fix (3.13.0, the newest, is affected). orjson comes only through langsmith and langgraph-sdk; nothing of ours imports it. dumps() serializes traces, which run only when tracing is switched on for a run (ADR 0023), after redaction; the worst case is a crashed worker, whose run another replica resumes from its checkpoint (ADR 0016, 0018). Take the fixed orjson as soon as it is published."
+  }
+}

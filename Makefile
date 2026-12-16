@@ -68,7 +68,7 @@ check: lint typecheck contracts test ## Run every check required before a pull r
 
 audit: ## Check locked dependencies for known vulnerabilities
 	uv export --quiet --locked --all-groups --no-emit-workspace --format requirements-txt --output-file .venv/audit-requirements.txt
-	uv run pip-audit --strict --disable-pip --requirement .venv/audit-requirements.txt
+	uv run python -m scripts.checks.audit
 
 service: ## Create a service from the template: make service NAME=telemetry-service
 	@test -n "$(NAME)" || { echo "Usage: make service NAME=telemetry-service" >&2; exit 1; }
