@@ -39,4 +39,4 @@ def test_the_readme_links_its_cover_to_the_video() -> None:
     readme = (ROOT / "README.md").read_text()
     # GitHub plays a GIF inline, not an MP4 kept in the repository.
     assert "(docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)" in readme
-    assert readme.index("demo-video.gif") < readme.index("console-tour.png")
+    assert readme.index("demo-video.gif") < readme.index("readme/console.png")

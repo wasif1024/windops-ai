@@ -1,0 +1,16 @@
+{
+  "title": [0.0, 6.0],
+  "end": [77.6, 82.76],
+  "chapters": [
+    {"start": 6.0, "end": 25.04, "heading": "A turbine runs hot", "role": "Maintenance planner",
+     "line": "The live fleet, a turbine's readings, and the alarm its controller raises"},
+    {"start": 25.04, "end": 52.44, "heading": "The agents investigate", "role": "Reliability engineer",
+     "line": "A Supervisor and five specialists work the case, each through its own tools"},
+    {"start": 52.44, "end": 60.44, "heading": "An agent drafts the work", "role": "Maintenance planner",
+     "line": "The planner agent's work order, checked against policy; only a person submits it"},
+    {"start": 60.44, "end": 71.44, "heading": "A person decides", "role": "Maintenance manager",
+     "line": "An eligible manager, who had no hand in the work, reviews and decides"},
+    {"start": 71.44, "end": 77.6, "heading": "Everything is on the record", "role": "Auditor",
+     "line": "Every step, by a person or an agent, in a hash-chained audit trail"}
+  ]
+}

@@ -35,17 +35,18 @@ in its own tenant.
 
 [![The demo, playing: the live fleet, a turbine's readings and its alarm, an engineer starting an investigation and the agent team's live progress, the cited findings and the frozen evidence, the planner agent's draft work order and its policy check, a manager's approval queue, and the auditor's hash-chained trail.](docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)
 
-<sub>One gearbox fault in 83 seconds: the live fleet and its alarm, the agent team's investigation and the frozen
-evidence, the agent's draft work order, a manager's queue and the audit trail. Recorded in a real browser against
-the running platform by <code>make readme-video</code>. The data is synthetic, and the agents run rehearsed (the real
-team on a scripted model), so the findings are placeholders. <a href="docs/assets/demo-video.mp4">Download the MP4</a>
-in full quality.</sub>
+<sub>One gearbox fault in five steps and 94 seconds: the live fleet and its alarm, the agent team's investigation
+and the frozen evidence, the agent's draft work order, a manager's decision and the audit trail. A label on screen
+names each step and the role that acts in it. Recorded in a real browser against the running platform by
+<code>make readme-video</code>, and edited by <code>make readme-demo</code>. The data is synthetic, and the agents run
+rehearsed (the real team on a scripted model), so the findings are placeholders.
+<a href="docs/assets/demo-video.mp4">Download the MP4</a> in full quality.</sub>
 
 <br><br>
 
-[![The WindOps AI operations console, each screen captured from the running platform as the role that uses it: a turbine's live charts, the alarm console, an investigation's agent team at work, its cited findings, the frozen evidence, an agent's draft work order, a manager's approval and the audit explorer, with the fleet, the planner, the knowledge library, administration, and the findings on a phone.](docs/assets/console-tour.png)](docs/assets/console-tour.png)
+[![The operations console, eight screens in order, each captured from the running platform as the role that uses it: a turbine running hot, the alarm console, the agent team investigating, the cited findings, the frozen evidence, an agent's draft work order, a manager's decision and the audit trail.](docs/assets/readme/console.png)](docs/assets/readme/console.png)
 
-<sub>The operations console, each screen captured from the running platform as the role that uses it.</sub>
+<sub>The console, step by step, each screen captured from the running platform as the role that uses it.</sub>
 
 </div>
 
@@ -97,7 +98,7 @@ in full quality.</sub>
 
 <div align="center">
 
-![An investigation from detection to decision: a deterministic rule detects a gearbox fault and opens a case with an immutable evidence snapshot; the Supervisor delegates to five specialist agents, which reach services through MCP tools; the result is validated and checked by the Policy Service; a draft work order waits for review; an authorized person decides; and the decision is audited.](docs/assets/agent-orchestration.gif)
+[![From a turbine alarm to an approved repair, in three lanes by who acts: deterministic rules detect the fault and open a case with frozen evidence; the AI agents investigate; rules check the proposal; an agent drafts the work order; an engineer reviews and a planner submits; an eligible manager approves; the fault rules verify the fix. Every step is recorded in a hash-chained audit trail.](docs/assets/readme/overview.png)](docs/assets/readme/overview.png)
 
 </div>
 
@@ -111,13 +112,20 @@ in full quality.</sub>
 6. An **engineer** reviews the findings, a **planner** submits the work, and an **eligible manager** approves or rejects it.
 7. The work is done, **verified by the fault rules**, and the case is closed. Every step is audited and traced.
 
-<p align="center"><sub>The animation is an illustration; every step in it runs on the platform today.</sub></p>
+<div align="center">
+
+![One investigation, animated in eight steps: telemetry breaks a fault rule and a case opens; the Supervisor plans; four specialist agents call their own MCP tools in parallel; their cited findings return; the Policy Service decides escalation; the Maintenance Planner agent drafts a work order through WindOps MCP; a person submits and an eligible manager approves; and every step lands in the audit trail.](docs/assets/readme/investigation.gif)
+
+<sub>One investigation, step by step. Each agent's tools in the animation are read from its allowlist in
+<code>agents/</code>; <code>make readme-art</code> draws it again.</sub>
+
+</div>
 
 ## Architecture
 
 <div align="center">
 
-[![The WindOps AI platform architecture. Users and the telemetry simulator come in through the APISIX gateway to Web BFF, which calls the identity services and the domain services over gRPC. In the windops-application namespace, the Agent Runtime's Supervisor and five specialist agents reach services only through the MCP servers. The domain services are grouped as operations, knowledge and research, deterministic checks, maintenance, record and notify, and agent support. Events flow through NATS JetStream locally or Azure Service Bus on Azure. PostgreSQL, Redis and Qdrant hold the data, and Claude, OpenAI, Tavily, Open-Meteo and LangSmith are reached through breakers. A side panel lists the security controls on each hop, the failure behavior of each dependency, the agent guardrails, and where it runs.](docs/assets/platform-architecture.png)](docs/assets/platform-architecture.png)
+[![The WindOps AI architecture, namespace by namespace. Operators and turbines come in through the WAF on Azure to the APISIX gateway in windops-system, with Keycloak, the React console, Web BFF and the identity, authorization and tenant services. In windops-application, the Agent Runtime's Supervisor and five specialist agents reach the platform only through the four MCP servers in windops-mcp. Claude, OpenAI, Tavily, Open-Meteo, LangSmith and email are external, each through a breaker. The domain services are grouped as operations, knowledge and research, deterministic checks, maintenance, record and notify, and agent support. Events go through NATS JetStream locally or Azure Service Bus; PostgreSQL, Redis and Qdrant hold the data; OpenTelemetry carries one trace ID everywhere.](docs/assets/readme/architecture.png)](docs/assets/readme/architecture.png)
 
 </div>
 
@@ -164,6 +172,12 @@ every call and event.
 
 ## Trust and safety
 
+<div align="center">
+
+[![Agents recommend, people decide: an agent's attempt to approve a work order or reserve parts is refused at five independent layers, the agents' allowlists, the Identity Service, WindOps MCP, the Authorization Service and the services themselves, and each refusal is audited. Beside them, the guardrails on every run: pinned versions, budgets, cited claims, redacted traces and evaluation.](docs/assets/readme/trust.png)](docs/assets/readme/trust.png)
+
+</div>
+
 **AI guardrails**
 - Agents read and draft. They can never submit, reserve or approve, and every attempt is refused and audited.
 - An agent that reads outside content holds no write tool. Outside content is wrapped and labelled as untrusted, and
@@ -189,13 +203,8 @@ SDAIA's AI ethics principles and the PDPL. An [AI governance pack](docs/governan
 risk register, impact assessments, a system card for each AI capability, a Statement of Applicability for the 38
 ISO/IEC 42001 Annex A controls, an AI incident runbook and an audit cycle.
 
-<div align="center">
-
-[![The AI governance crosswalk: ten themes, from governance and accountability to fairness, each with what ISO/IEC 42001, the NIST AI RMF, the NCA's AI Cybersecurity Guidelines and SDAIA call it, and the WindOps AI controls that answer it. Green marks a control in place; amber marks one still planned, such as the PDPL data map, the independent penetration test, and critical safety escalation judged on Claude.](docs/assets/ai-governance.png)](docs/assets/ai-governance.png)
-
-</div>
-
-It is an alignment for review, not a certification. [AI governance](docs/ai-governance.md) explains each row.
+The [crosswalk picture](docs/assets/ai-governance.png) shows each theme beside the controls that answer it. It is an
+alignment for review, not a certification. [AI governance](docs/ai-governance.md) explains each row.
 
 ## Quality and evaluation
 
@@ -217,7 +226,8 @@ judged rather than passed. One paid run on Claude decides them ([before producti
 Each screen as it runs against the simulator's live demo fleet, captured as the role that uses it. All the data is
 synthetic. The investigation shown is rehearsed: the real agent team on a scripted model, so nothing reaches Claude
 and its findings are the rehearsal's placeholders. `make readme-screens` captures them again, and
-`make readme-video` records the demo video the same way, then cuts it with ffmpeg.
+`make readme-video` records the demo video the same way, then cuts it with ffmpeg. `make readme-art` draws the
+diagrams and the animation.
 
 | Screen | Role | What it shows |
 | --- | --- | --- |
@@ -245,7 +255,7 @@ back ends behind it ([ADR 0006](docs/adr/0006-azure-aligned-platform-services.md
 
 <div align="center">
 
-[![WindOps AI on Azure Kubernetes Service, in the style of Azure's reference diagrams. Client apps reach Application Gateway's WAF, then the APISIX gateway. Pods run in namespaces by role: the front end and identity services, the back-end services and Agent Runtime, the MCP servers, and the utility services. They use Azure Database for PostgreSQL, Azure Service Bus, Key Vault, Azure Monitor and Entra ID, and Azure Pipelines pushes images to Container Registry. A marker on each pod shows it is deployed and proven on Azure. A policy controller admits only images signed in Key Vault.](docs/assets/kubernetes-on-azure.png)](docs/assets/kubernetes-on-azure.png)
+[![WindOps AI on Azure in Sweden Central. Users and turbines reach Application Gateway's WAF, then AKS, whose namespaces hold every pod the pipeline deploys: windops-system, windops-application, windops-mcp, windops-data and windops-observability. A compute group is created on each run and removed after; a data group with PostgreSQL Flexible Server, Service Bus, Key Vault, Container Registry, Azure Monitor and Entra ID stays between runs. Below, the Azure Pipelines stages in order: Validate, Approval, Deploy, Platform, Demo, Prove, Flow, Release and Remove.](docs/assets/readme/azure.png)](docs/assets/readme/azure.png)
 
 </div>
 
@@ -375,7 +385,8 @@ Provider keys (Claude, OpenAI, Tavily, LangSmith) go in `.env`, which Git ignore
 platform from no cluster and passed the smoke and end-to-end tests ([evidence](docs/phases/phase-14-exit-gate.md)).
 Phase 15's deploys it to Azure from Bicep on every approved pipeline run and passes the same tests through the WAF,
 tagged [`azure-good-2026-12-08`](docs/azure-devops.md#known-good-states). It is a reference platform, built and
-tested to production standards on synthetic data.
+tested to production standards on synthetic data. The README's diagrams and animation were redrawn on 2026-12-16
+(`make readme-art`).
 
 ## Before production use
 

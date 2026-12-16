@@ -9,10 +9,10 @@ one gearbox fault in a real browser, each part as the role that does it
 stretches to keep, and this cuts them out and joins them with ffmpeg, so the sign-ins and the wait
 for the agents are left out. The investigation is rehearsed, so nothing reaches Claude.
 
-It writes docs/assets/demo-video.mp4, and docs/assets/demo-video.gif, the same at 8 frames a second,
-which the README shows. GitHub plays a GIF inline, but not an MP4 kept in the repository: its file
-page only offers the download. The GIF links to the MP4. Run `make services` and the seeds first,
-with the cluster running, and have ffmpeg installed.
+It writes the recording, docs/assets/demo/recording.mp4. `make readme-demo` (demo_edit.py) then
+edits it into the video the README shows, with its chapters as scripts/generate/demo_chapters.json
+times them: after a new recording, check those times against it first. Run `make services` and
+the seeds first, with the cluster running, and have ffmpeg installed.
 """
 
 import json
@@ -31,8 +31,7 @@ from scripts.generate.console_screens import (
     staged,
 )
 
-VIDEO = REPOSITORY / "docs" / "assets" / "demo-video.mp4"
-ANIMATION = REPOSITORY / "docs" / "assets" / "demo-video.gif"
+VIDEO = REPOSITORY / "docs" / "assets" / "demo" / "recording.mp4"
 FPS = 25
 # The GIF's rate and colours: legible text at about 4 MB for 80 seconds.
 GIF_FPS, GIF_COLOURS = 8, 128
@@ -80,11 +79,6 @@ def gif_filter() -> str:
     )
 
 
-def animate(video: Path, into: Path) -> None:
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", gif_filter(),
-                    "-loop", "0", str(into)], check=True)  # fmt: skip
-
-
 def record(password: str, work_order: str, into: Path) -> None:
     env = {**browser_env(password, work_order), "VIDEO_DIR": str(into)}
     subprocess.run(["npx", "playwright", "test", "-c", "playwright.video.config.ts"],
@@ -102,8 +96,10 @@ def main() -> int:
             return 1
         cuts = json.loads((recorded / "cuts.json").read_text())
         cut(cuts, VIDEO)
-    animate(VIDEO, ANIMATION)
-    print(f"Recorded {VIDEO.relative_to(REPOSITORY)} and {ANIMATION.relative_to(REPOSITORY)}")
+    print(
+        f"Recorded {VIDEO.relative_to(REPOSITORY)}. Check scripts/generate/demo_chapters.json "
+        "against it, then run make readme-demo."
+    )
     return 0
 
 
