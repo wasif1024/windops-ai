@@ -402,7 +402,8 @@ What a real deployment still needs, beyond what this project set out to prove:
 | A client address limit behind the WAF | The gateway's per-address limits see Application Gateway's address, so they apply to everyone together |
 | Pipeline agents | The organisation's free hosted minutes ran out on 2026-12-09; a self-hosted agent or a paid hosted job lets the pipeline run, and remove its compute, again |
 | The release stage on AKS with the latest gateway fix | Proven on Minikube against a control; its AKS run is the first job for the pipeline once it has agents |
-| Keycloak's Guava exception | One explained vulnerability exception, expiring 2027-01-31, until a fixed Keycloak release |
+| Hosting the agents on LangSmith Deployment | The agents run in the platform's own Agent Runtime, with runs queued and checkpointed in PostgreSQL ([ADR 0016](docs/adr/0016-agent-runs-as-leased-jobs-in-postgresql.md), [ADR 0018](docs/adr/0018-the-investigation-graph-and-its-checkpoints.md)); LangSmith holds traces, datasets and experiments. Its deployment server, `langgraph-api`, needs protobuf below 7 and the gRPC contracts need 7 ([ADR 0023](docs/adr/0023-agent-traces-redacted-before-export.md)), so it waits for a release that supports it |
+| Two dependency exceptions | Keycloak's Guava, and orjson's four advisories of December 2026 (through LangSmith; no fixed release yet, see `audit-exceptions.json`). Each is explained and expires 2027-01-31, and the checks fail once a fix is published |
 | Real data | Every turbine, fault, document and person here is synthetic, and the AI risk register accepts that for the demo |
 
 The [implementation tracker](docs/phases/README.md) lists every phase and module, with each exit gate's evidence.
