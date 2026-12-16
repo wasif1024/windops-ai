@@ -63,20 +63,23 @@ def test_roadmap_progress_counts_ticked_modules(tmp_path: Path) -> None:
 
 
 def test_readme_shows_the_architecture_the_animation_and_the_console() -> None:
-    """The README is the overview: the demo video, the console as it runs, the agents' animation,
-    the platform architecture, the governance crosswalk and the view on Azure, nothing more."""
+    """The README is the overview: the demo video, the console as it runs, the flow and its
+    animation, the architecture, the trust layers and the view on Azure, nothing more. The
+    governance crosswalk is linked, not shown."""
     readme = (ROOT / "README.md").read_text()
-    images = re.findall(r"docs/assets/[\w-]+\.(?:png|gif)", readme)
-    assert sorted(set(images)) == [
-        "docs/assets/agent-orchestration.gif", "docs/assets/ai-governance.png",
-        "docs/assets/console-tour.png", "docs/assets/demo-video.gif",
-        "docs/assets/kubernetes-on-azure.png",
-        "docs/assets/platform-architecture.png",
-    ]  # fmt: skip
+    images = re.findall(r"!\[[^\]]*\]\((docs/assets/[\w/-]+\.(?:png|gif))\)", readme)
+    shown = [image for image in images if "/screens/" not in image and "/industry/" not in image]
     # What it is first, then how an investigation runs, then what it is built of.
-    assert readme.index("console-tour.png") < readme.index("agent-orchestration.gif")
-    assert readme.index("agent-orchestration.gif") < readme.index("platform-architecture.png")
-    assert readme.index("platform-architecture.png") < readme.index("kubernetes-on-azure.png")
+    assert shown == [
+        "docs/assets/demo-video.gif", "docs/assets/readme/console.png",
+        "docs/assets/readme/overview.png", "docs/assets/readme/investigation.gif",
+        "docs/assets/readme/architecture.png", "docs/assets/readme/trust.png",
+        "docs/assets/readme/azure.png",
+    ]  # fmt: skip
+    # The scaffold check runs the tests in a copy without the assets, so check files where they are.
+    if (ROOT / "docs/assets").is_dir():
+        for image in shown:
+            assert (ROOT / image).is_file(), image
 
 
 def test_the_architecture_document_has_the_detailed_diagrams() -> None:

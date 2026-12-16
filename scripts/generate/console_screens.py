@@ -359,7 +359,7 @@ def main() -> int:
     if staged(capture):
         return 1
     build()
-    print(f"Captured {len(SCREENS)} screens, and composed docs/assets/console-tour.png")
+    print(f"Captured {len(SCREENS)} screens, and composed docs/assets/readme/console.png")
     return 0
 
 

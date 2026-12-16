@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
-"""Compose the README's console screenshots into one picture, docs/assets/console-tour.png.
+"""Compose the README's console screenshots into one picture, docs/assets/readme/console.png.
 
 Eight desktop screens in order, from a turbine running hot to the audit trail of a person's
-decision, then four more of the console around them, each in a browser frame with its address, the
-role it was captured as, and a caption, and one phone screen, in the README pictures' palette. The
-screenshots come from `make readme-screens` (console_screens.py), which captures them from the
-running platform. Run this alone to compose them again:
+decision, two to a row, each in a browser frame with its address, its step, the role it was
+captured as, and a caption, in the style of the README's other pictures (readme_art.py). The
+screens around them (AROUND) are linked from the README's table instead. The screenshots come from
+`make readme-screens` (console_screens.py), which captures them from the running platform. Run
+this alone to compose them again:
 
     uv run python -m scripts.generate.console_tour
 """
 
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
-
-from scripts.generate.readme_visuals import BG, LINE, MUTED, PANEL, TEXT, Canvas
+from scripts.generate.readme_art import KINDS, Page, render
 
 ASSETS = Path(__file__).resolve().parents[2] / "docs" / "assets"
 SCREENS_DIR = ASSETS / "screens"
-OUT = ASSETS / "console-tour.png"
-ACCENT = "#2DD4BF"
-HUMAN = "#FBBF24"
+OUT = ASSETS / "readme" / "console.png"
 
 
 @dataclass(frozen=True)
@@ -35,176 +33,161 @@ class Screen:
 
 # From a fault to an audited decision, in order.
 JOURNEY = (
-    Screen("turbine-detail", "screens/fleet?turbine=dogger-east-t01", "A turbine runs hot",
-           "Live readings and charts, suspect values marked", "Planner"),
-    Screen("alarm-console", "screens/alarms", "Alarm console",
-           "Most severe first; severity from the controller or catalogue", "Planner"),
-    Screen("investigation-live", "screens/investigations?case=…", "Agents investigate",
-           "The agent team's progress, followed live", "Engineer"),
-    Screen("investigation", "screens/investigations?case=…", "Findings to review",
-           "Each finding cited, for a person to accept or challenge", "Engineer"),
-    Screen("evidence", "screens/investigations?case=…&evidence", "Frozen evidence",
-           "The snapshot the run rested on, its hashes checked again", "Engineer"),
-    Screen("work-order", "screens/maintenance?work_order=…", "An agent's draft",
-           "Validated against parts, turbine and policy; only a person submits", "Planner"),
-    Screen("approval", "screens/approvals?approval=…", "A person decides",
-           "The plan, its validation and history, to approve or reject", "Manager"),
-    Screen("audit-explorer", "screens/audit", "The audit trail",
-           "Every decision recorded, the hash chain checked intact", "Auditor"),
-)  # fmt: skip
+    Screen(
+        "turbine-detail",
+        "screens/fleet?turbine=dogger-east-t01",
+        "A turbine runs hot",
+        "Live readings and charts, suspect values marked",
+        "Planner",
+    ),
+    Screen(
+        "alarm-console",
+        "screens/alarms",
+        "Alarm console",
+        "Most severe first; severity from the controller or catalogue",
+        "Planner",
+    ),
+    Screen(
+        "investigation-live",
+        "screens/investigations?case=…",
+        "Agents investigate",
+        "The agent team's progress, followed live",
+        "Engineer",
+    ),
+    Screen(
+        "investigation",
+        "screens/investigations?case=…",
+        "Findings to review",
+        "Each finding cited, for a person to accept or challenge",
+        "Engineer",
+    ),
+    Screen(
+        "evidence",
+        "screens/investigations?case=…&evidence",
+        "Frozen evidence",
+        "The snapshot the run rested on, its hashes checked again",
+        "Engineer",
+    ),
+    Screen(
+        "work-order",
+        "screens/maintenance?work_order=…",
+        "An agent's draft",
+        "Validated against parts, turbine and policy; only a person submits",
+        "Planner",
+    ),
+    Screen(
+        "approval",
+        "screens/approvals?approval=…",
+        "A person decides",
+        "The plan, its validation and history, to approve or reject",
+        "Manager",
+    ),
+    Screen(
+        "audit-explorer",
+        "screens/audit",
+        "The audit trail",
+        "Every decision recorded, the hash chain checked intact",
+        "Auditor",
+    ),
+)
 # The console around it.
 AROUND = (
-    Screen("fleet-overview", "screens/fleet", "Fleet overview",
-           "Every wind farm and turbine, live power, wind and freshness", "Planner"),
-    Screen("maintenance-planner", "screens/maintenance", "Maintenance planner",
-           "Work orders by status; an agent's draft is marked", "Planner"),
-    Screen("knowledge-library", "screens/knowledge", "Knowledge library",
-           "Manuals and procedures, searched with citations", "Engineer"),
-    Screen("administration", "screens/admin", "Administration",
-           "Each role's permissions; approval changes need a second admin",
-           "Administrator"),
-)  # fmt: skip
+    Screen(
+        "fleet-overview",
+        "screens/fleet",
+        "Fleet overview",
+        "Every wind farm and turbine, live power, wind and freshness",
+        "Planner",
+    ),
+    Screen(
+        "maintenance-planner",
+        "screens/maintenance",
+        "Maintenance planner",
+        "Work orders by status; an agent's draft is marked",
+        "Planner",
+    ),
+    Screen(
+        "knowledge-library",
+        "screens/knowledge",
+        "Knowledge library",
+        "Manuals and procedures, searched with citations",
+        "Engineer",
+    ),
+    Screen(
+        "administration",
+        "screens/admin",
+        "Administration",
+        "Each role's permissions; approval changes need a second admin",
+        "Administrator",
+    ),
+)
 SCREENS = JOURNEY + AROUND
 PHONE = "phone-investigation"
 
-MARGIN, GAP, CARD_W, COLUMNS = 64, 48, 560, 4
-BAR, CAPTION = 38, 78
+WIDTH, MARGIN, GAP = 1800, 44, 40
+CARD_W = (WIDTH - 2 * MARGIN - GAP) // 2
+BAR, CAPTION = 34, 74
 SHOT_H = CARD_W * 900 // 1440
-CARD_H = BAR + SHOT_H
-ROW_H = CARD_H + CAPTION + 28
-HEADER, LABEL = 176, 44
-PHONE_GAP = 64
+ROW_H = BAR + SHOT_H + CAPTION + 30
+TOP = 140
 
-
-def rounded(image: Image.Image, radius: int) -> Image.Image:
-    mask = Image.new("L", image.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, *image.size), radius, fill=255)
-    out = Image.new("RGBA", image.size)
-    out.paste(image, (0, 0), mask)
-    return out
-
-
-def shadow(canvas: Canvas, box: tuple[int, int, int, int], radius: int) -> None:
-    x0, y0, x1, y1 = box
-    layer = Image.new("RGBA", canvas.image.size, (0, 0, 0, 0))
-    ImageDraw.Draw(layer).rounded_rectangle((x0 + 4, y0 + 10, x1 + 4, y1 + 10), radius,
-                                            fill=(0, 0, 0, 150))  # fmt: skip
-    layer = layer.filter(ImageFilter.GaussianBlur(14))
-    base = canvas.image.convert("RGBA")
-    base.alpha_composite(layer)
-    canvas.image.paste(base.convert("RGB"))
-
-
-def pill(canvas: Canvas, x: int, y: int, label: str, color: str = ACCENT) -> int:
-    """A small rounded label centred on y; return its width."""
-    width = int(canvas.text_width(label, 12, bold=True)) + 20
-    fill = "#46350A" if color == HUMAN else "#0D3B3B"
-    canvas.draw.rounded_rectangle((x, y - 11, x + width, y + 11), 11, fill=fill, outline=color)
-    canvas.text(x + 10, y, label, 12, bold=True, color=color)
-    return width
-
-
-def browser(canvas: Canvas, x: int, y: int, screen: Screen, step: int | None) -> None:
-    shadow(canvas, (x, y, x + CARD_W, y + CARD_H), 14)
-    d = canvas.draw
-    d.rounded_rectangle((x, y, x + CARD_W, y + CARD_H), 14, fill="#E2E8F0")
-    d.rectangle((x, y + BAR - 2, x + CARD_W, y + BAR), fill="#CBD5E1")
-    for i, color in enumerate(("#F87171", "#FBBF24", "#34D399")):
-        d.ellipse((x + 16 + i * 20, y + 13, x + 28 + i * 20, y + 25), fill=color)
-    d.rounded_rectangle((x + 84, y + 8, x + CARD_W - 16, y + 30), 11, fill="#FFFFFF")
-    canvas.text(x + 98, y + 19, f"windops.example/{screen.path}", 12, color="#475569")
-    shot = Image.open(SCREENS_DIR / f"{screen.file}.png").convert("RGB")
-    shot = shot.resize((CARD_W, shot.height * CARD_W // shot.width), Image.Resampling.LANCZOS)
-    shot = shot.crop((0, 0, CARD_W, SHOT_H))
-    # Rounded at the bottom only: the bar covers the top.
-    framed = rounded(shot, 14)
-    canvas.image.paste(framed, (x, y + BAR), framed)
-    canvas.image.paste(shot.crop((0, 0, CARD_W, 14)), (x, y + BAR))
-    # The caption: the step, the title, and the role it was captured as.
-    cy = y + CARD_H + 22
-    tx = x
-    if step is not None:
-        d.ellipse((x, cy - 14, x + 28, cy + 14), fill=ACCENT)
-        canvas.text(x + 14, cy, str(step), 15, bold=True, color=BG, anchor="mm")
-        tx = x + 38
-    canvas.text(tx, cy, screen.title, 19, bold=True)
-    role = screen.role
-    width = int(canvas.text_width(role, 12, bold=True)) + 20
-    pill(canvas, x + CARD_W - width, cy, role, HUMAN if role == "Manager" else ACCENT)
-    canvas.text(x, cy + 30, screen.caption, 15, color=MUTED)
-
-
-def arrow(canvas: Canvas, x: int, y: int) -> None:
-    """A chevron in the gap between two cards of the journey."""
-    cx, cy = x + GAP // 2, y + CARD_H // 2
-    canvas.draw.line((cx - 7, cy - 12, cx + 5, cy, cx - 7, cy + 12), fill=ACCENT, width=4)
-
-
-def phone(canvas: Canvas, x: int, y: int, height: int) -> int:
-    shot = Image.open(SCREENS_DIR / f"{PHONE}.png").convert("RGB")
-    bezel, radius = 16, 44
-    inner_h = height - 2 * bezel
-    inner_w = shot.width * inner_h // shot.height
-    shot = shot.resize((inner_w, inner_h), Image.Resampling.LANCZOS)
-    width = inner_w + 2 * bezel
-    shadow(canvas, (x, y, x + width, y + height), radius)
-    d = canvas.draw
-    d.rounded_rectangle((x, y, x + width, y + height), radius, fill="#0F172A", outline="#475569",
-                        width=3)  # fmt: skip
-    framed = rounded(shot, radius - bezel)
-    canvas.image.paste(framed, (x + bezel, y + bezel), framed)
-    cx = x + width // 2
-    d.rounded_rectangle((cx - 44, y + bezel + 8, cx + 44, y + bezel + 26), 9, fill="#0F172A")
-    return width
-
-
-def section(canvas: Canvas, y: int, label: str) -> None:
-    canvas.text(MARGIN, y + LABEL // 2 - 4, label.upper(), 14, bold=True, color=MUTED)
+STYLE = """
+.card { position: absolute; border-radius: 14px; overflow: hidden; border: 1px solid #d6dde8;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .10); background: #fff; }
+.bar { height: 34px; background: #eef2f7; display: flex; align-items: center; gap: 7px;
+  padding: 0 14px; border-bottom: 1px solid #d6dde8; }
+.bar i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.bar span { margin-left: 12px; flex: 1; background: #fff; border-radius: 7px; height: 22px;
+  font: 12px/22px "SF Mono", Menlo, monospace; color: #64748b; padding: 0 10px; }
+.card img { display: block; width: 100%; }
+.step { position: absolute; display: flex; align-items: center; gap: 12px; }
+.step b { width: 32px; height: 32px; border-radius: 50%; background: #0f172a; color: #fbbf24;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.step .h { font-size: 19px; font-weight: 750; }
+.cap { position: absolute; font-size: 14px; color: #5b6678; }
+"""
 
 
 def build() -> None:
-    first = Image.open(SCREENS_DIR / f"{PHONE}.png")
-    grid_w = COLUMNS * CARD_W + (COLUMNS - 1) * GAP
-    rows = [HEADER + LABEL, HEADER + LABEL + ROW_H, HEADER + 2 * LABEL + 2 * ROW_H]
-    phone_h = ROW_H + CARD_H
-    phone_w = (phone_h - 32) * first.width // first.height + 32
-    width = MARGIN + grid_w + PHONE_GAP + phone_w + MARGIN
-    height = rows[2] + ROW_H + 70
-    c = Canvas(width, height, scale=1, background=BG)
-    d = c.draw
-    # The header.
-    d.rectangle((0, 0, width, 6), fill=ACCENT)
-    c.text(MARGIN, 66, "WindOps AI: the operations console", 40, bold=True)
-    c.text(MARGIN, 116, "Captured from the running platform in a real browser, each screen as "
-                        "the role that uses it. Synthetic demo fleet; nothing here is a mock-up.",
-           18, color=MUTED)  # fmt: skip
-    label = "Responsive: desktop and phone"
-    pw = c.text_width(label, 15, bold=True) + 32
-    d.rounded_rectangle((width - MARGIN - pw, 50, width - MARGIN, 84), 17, fill=PANEL,
-                        outline=LINE)  # fmt: skip
-    c.text(width - MARGIN - pw + 16, 67, label, 15, bold=True, color=TEXT)
-    # The journey, two rows of four, then the console around it.
-    section(c, HEADER, "From a fault to an audited decision")
+    rows = (len(JOURNEY) + 1) // 2
+    page = Page(WIDTH, TOP + rows * ROW_H + 70)
+    page.style = STYLE
+    page.heading(
+        "The operations console",
+        "From a fault to an audited decision, captured from the running platform as the "
+        "role that does each step. Synthetic demo fleet; nothing here is a mock-up.",
+    )
     for index, screen in enumerate(JOURNEY):
-        row, column = divmod(index, COLUMNS)
-        x = MARGIN + column * (CARD_W + GAP)
-        browser(c, x, rows[row], screen, index + 1)
-        if column < COLUMNS - 1:
-            arrow(c, x + CARD_W, rows[row])
-    section(c, rows[2] - LABEL, "Around it")
-    for column, screen in enumerate(AROUND):
-        browser(c, MARGIN + column * (CARD_W + GAP), rows[2], screen, None)
-    # The phone, the height of the journey's frames.
-    px = MARGIN + grid_w + PHONE_GAP
-    phone(c, px, rows[0], phone_h)
-    cy = rows[0] + phone_h + 22
-    c.text(px, cy, "On a phone", 19, bold=True)
-    pill(c, px + int(c.text_width("On a phone", 19, bold=True)) + 12, cy, "Engineer")
-    c.text(px, cy + 30, "Step 4's findings, at 412 px wide", 15, color=MUTED)
-    # The footer.
-    motto = "Agents recommend and draft. Deterministic services and authorized people decide."
-    c.text(MARGIN, height - 30, motto, 16, bold=True, color=HUMAN)
-    c.image.save(OUT, optimize=True)
+        x = MARGIN + (index % 2) * (CARD_W + GAP)
+        y = TOP + (index // 2) * ROW_H
+        image = (SCREENS_DIR / f"{screen.file}.png").resolve().as_uri()
+        page.add(
+            f'<div class="card" style="left:{x}px;top:{y}px;width:{CARD_W}px">'
+            '<div class="bar"><i style="background:#f87171"></i><i style="background:#fbbf24"></i>'
+            f'<i style="background:#34d399"></i><span>windops.example/{screen.path}</span></div>'
+            f'<img src="{image}" alt=""></div>'
+        )
+        below = y + BAR + SHOT_H + 16
+        page.add(
+            f'<div class="step" style="left:{x}px;top:{below}px"><b>{index + 1}</b>'
+            f'<span class="h">{screen.title}</span></div>'
+        )
+        ink, fill = KINDS["human"][:2]  # every screen is a person's
+        page.add(
+            f'<div class="chip" style="right:{WIDTH - x - CARD_W}px;top:{below + 4}px;'
+            f'color:{ink};border-color:{ink};background:{fill}">{screen.role}</div>'
+        )
+        page.add(
+            f'<div class="cap" style="left:{x + 44}px;top:{below + 38}px">{screen.caption}</div>'
+        )
+    page.footer(
+        "Agents recommend and draft.<b>·</b>Deterministic services and authorized people decide."
+    )
+    with tempfile.TemporaryDirectory() as temp:
+        source = Path(temp) / "console.html"
+        source.write_text(page.html())
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        render([{"html": str(source), "out": str(OUT), "width": WIDTH}], Path(temp))
 
 
 if __name__ == "__main__":
