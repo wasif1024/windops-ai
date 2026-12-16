@@ -30,7 +30,10 @@ try {
         });
       }
     } else {
-      await canvas.screenshot({ path: job.out });
+      await canvas.screenshot({
+        path: job.out,
+        omitBackground: Boolean(job.transparent),
+      });
     }
     await page.close();
   }

@@ -35,11 +35,12 @@ in its own tenant.
 
 [![The demo, playing: the live fleet, a turbine's readings and its alarm, an engineer starting an investigation and the agent team's live progress, the cited findings and the frozen evidence, the planner agent's draft work order and its policy check, a manager's approval queue, and the auditor's hash-chained trail.](docs/assets/demo-video.gif)](docs/assets/demo-video.mp4)
 
-<sub>One gearbox fault in 83 seconds: the live fleet and its alarm, the agent team's investigation and the frozen
-evidence, the agent's draft work order, a manager's queue and the audit trail. Recorded in a real browser against
-the running platform by <code>make readme-video</code>. The data is synthetic, and the agents run rehearsed (the real
-team on a scripted model), so the findings are placeholders. <a href="docs/assets/demo-video.mp4">Download the MP4</a>
-in full quality.</sub>
+<sub>One gearbox fault in five steps and 94 seconds: the live fleet and its alarm, the agent team's investigation
+and the frozen evidence, the agent's draft work order, a manager's decision and the audit trail. A label on screen
+names each step and the role that acts in it. Recorded in a real browser against the running platform by
+<code>make readme-video</code>, and edited by <code>make readme-demo</code>. The data is synthetic, and the agents run
+rehearsed (the real team on a scripted model), so the findings are placeholders.
+<a href="docs/assets/demo-video.mp4">Download the MP4</a> in full quality.</sub>
 
 <br><br>
 
